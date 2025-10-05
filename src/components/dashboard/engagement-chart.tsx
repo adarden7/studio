@@ -41,7 +41,12 @@ export function EngagementChart({ data, isCompareMode }: ChartProps) {
     <Card>
       <CardHeader>
         <CardTitle>Engagement vs. {isCompareMode ? 'Channel' : 'Theme'}</CardTitle>
-        <CardDescription>Total views and comments for the last 10 videos, grouped by {isCompareMode ? 'channel' : 'theme'}.</CardDescription>
+        <CardDescription>
+          {isCompareMode 
+            ? "Total views and comments for the last 10 videos, grouped by channel."
+            : "Total views and comments for the selected services, grouped by theme."
+          }
+        </CardDescription>
       </CardHeader>
       <CardContent>
         <ChartContainer config={chartConfig} className="min-h-[400px] w-full">
@@ -77,7 +82,7 @@ export function EngagementChart({ data, isCompareMode }: ChartProps) {
               dataKey="commentCount" 
               stackId="a" 
               fill="var(--color-commentCount)" 
-              radius={[4, 4, 4, 4]}
+              radius={isCompareMode ? [0, 0, 0, 0] : [4, 4, 0, 0]}
             />
           </BarChart>
         </ChartContainer>

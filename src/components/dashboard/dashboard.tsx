@@ -32,8 +32,10 @@ export function Dashboard({ data, onUpdateChannels, activeView }: DashboardProps
         const ids = JSON.parse(savedChannels);
         if (Array.isArray(ids) && ids.length > 0) {
           setPrimaryChannelId(ids[0]);
-          setIsSingleChannel(ids.length === 1);
-          setIsCompareMode(ids.length > 1);
+          const single = ids.length === 1;
+          setIsSingleChannel(single);
+          // Default to compare mode if multiple channels, single view if one.
+          setIsCompareMode(!single); 
         }
       }
     } catch (e) {
@@ -42,12 +44,18 @@ export function Dashboard({ data, onUpdateChannels, activeView }: DashboardProps
   }, []);
 
   const filteredData = useMemo(() => {
-    if (isSingleChannel && !isCompareMode) {
-      return data
-        .filter(video => video.channel.id === primaryChannelId)
-        .slice(0, numberOfServices);
+    let services = data;
+    // When NOT in compare mode, always filter to the primary channel.
+    if (!isCompareMode && primaryChannelId) {
+      services = data.filter(video => video.channel.id === primaryChannelId);
     }
-    return data;
+    
+    // When NOT in compare mode and it's a single channel analysis, apply the service count slider
+    if (!isCompareMode && isSingleChannel) {
+        return services.slice(0, numberOfServices);
+    }
+
+    return services;
   }, [data, isSingleChannel, isCompareMode, primaryChannelId, numberOfServices]);
 
 
@@ -61,24 +69,25 @@ export function Dashboard({ data, onUpdateChannels, activeView }: DashboardProps
         <Button onClick={onUpdateChannels} variant="outline">Update Channels</Button>
       </div>
 
-      <div className="flex items-center space-x-2">
-        <Switch id="compare-mode" checked={isCompareMode} onCheckedChange={setIsCompareMode} disabled={isSingleChannel} />
-        <Label htmlFor="compare-mode">Compare Mode</Label>
-      </div>
-
-      {isSingleChannel && !isCompareMode && (
-        <div className="grid gap-4">
-          <Label htmlFor="service-count-slider">Number of Services to Analyze: {numberOfServices}</Label>
-          <Slider
-            id="service-count-slider"
-            min={1}
-            max={10}
-            step={1}
-            value={[numberOfServices]}
-            onValueChange={(value) => setNumberOfServices(value[0])}
-          />
+      <div className="flex flex-col space-y-4 rounded-lg border bg-card p-4">
+        <div className="flex items-center space-x-2">
+            <Switch id="compare-mode" checked={isCompareMode} onCheckedChange={setIsCompareMode} disabled={isSingleChannel} />
+            <Label htmlFor="compare-mode">Compare All Channels</Label>
         </div>
-      )}
+        {!isCompareMode && isSingleChannel && (
+          <div className="grid gap-2 pt-2">
+            <Label htmlFor="service-count-slider">Number of Services to Analyze: {numberOfServices}</Label>
+            <Slider
+              id="service-count-slider"
+              min={1}
+              max={10}
+              step={1}
+              value={[numberOfServices]}
+              onValueChange={(value) => setNumberOfServices(value[0])}
+            />
+          </div>
+        )}
+      </div>
 
       {primaryChannelId && (
         <div className="grid grid-cols-1 gap-8">
