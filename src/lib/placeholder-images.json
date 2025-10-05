@@ -1,3 +1,22 @@
 {
-  "placeholderImages": []
+  "placeholderImages": [
+    {
+      "id": "elevation-avatar",
+      "description": "Elevation Church logo",
+      "imageUrl": "https://images.unsplash.com/photo-1689284255360-18d1c4d17d8f?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw0fHxjaHVyY2glMjBsb2dvfGVufDB8fHx8MTc1OTYwMDcyMnww&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "church logo"
+    },
+    {
+      "id": "lifechurch-avatar",
+      "description": "Life.Church logo",
+      "imageUrl": "https://images.unsplash.com/photo-1689284255307-04257bb8df0d?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxfHxjaHVyY2glMjBsb2dvfGVufDB8fHx8MTc1OTYwMDcyMnww&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "church logo"
+    },
+    {
+      "id": "hillsong-avatar",
+      "description": "Hillsong Church logo",
+      "imageUrl": "https://images.unsplash.com/photo-1689284256055-c3d49ed36dd8?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw3fHxjaHVyY2glMjBsb2dvfGVufDB8fHx8MTc1OTYwMDcyMnww&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "church logo"
+    }
+  ]
 }

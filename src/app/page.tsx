@@ -1,3 +1,114 @@
+'use client';
+
+import { useState, useEffect } from 'react';
+import { getAnalysisData } from '@/app/actions/dashboard.actions';
+import type { AnalyzedVideo } from '@/lib/types';
+import { ChannelForm } from '@/components/dashboard/channel-form';
+import { Dashboard } from '@/components/dashboard/dashboard';
+import { Header } from '@/components/header';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Card, CardContent, CardHeader } from '@/components/ui/card';
+
+const LoadingSkeleton = () => (
+  <div className="space-y-8">
+    <div className="flex items-center justify-between">
+      <Skeleton className="h-9 w-72" />
+      <Skeleton className="h-10 w-36" />
+    </div>
+    <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
+      <Card>
+        <CardHeader><Skeleton className="h-6 w-3/4" /></CardHeader>
+        <CardContent><Skeleton className="h-64 w-full" /></CardContent>
+      </Card>
+      <Card>
+        <CardHeader><Skeleton className="h-6 w-3/4" /></CardHeader>
+        <CardContent><Skeleton className="h-64 w-full" /></CardContent>
+      </Card>
+    </div>
+    <Card>
+      <CardHeader><Skeleton className="h-6 w-1/4" /></CardHeader>
+      <CardContent className="space-y-2">
+        <Skeleton className="h-12 w-full" />
+        <Skeleton className="h-12 w-full" />
+        <Skeleton className="h-12 w-full" />
+      </CardContent>
+    </Card>
+  </div>
+);
+
+
 export default function Home() {
-  return <></>;
+  const [channelIds, setChannelIds] = useState<string[]>([]);
+  const [analysisData, setAnalysisData] = useState<AnalyzedVideo[] | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isUpdating, setIsUpdating] = useState(false);
+
+  useEffect(() => {
+    try {
+      const savedChannels = localStorage.getItem('worship-insights-channels');
+      if (savedChannels) {
+        const ids = JSON.parse(savedChannels);
+        if (ids && ids.length > 0) {
+          setChannelIds(ids);
+          handleFetchData(ids);
+        } else {
+          setIsLoading(false);
+        }
+      } else {
+        setIsLoading(false);
+      }
+    } catch (error) {
+      console.error("Failed to parse channels from localStorage", error);
+      setIsLoading(false);
+    }
+  }, []);
+
+  const handleFetchData = async (ids: string[]) => {
+    setIsUpdating(true);
+    const data = await getAnalysisData(ids);
+    setAnalysisData(data);
+    setIsLoading(false);
+    setIsUpdating(false);
+  };
+
+  const handleSaveChannels = (ids: string[]) => {
+    try {
+      localStorage.setItem('worship-insights-channels', JSON.stringify(ids));
+      setChannelIds(ids);
+      setAnalysisData(null);
+      setIsLoading(true); // Show loading skeleton while fetching new data
+      handleFetchData(ids);
+    } catch (error) {
+      console.error("Failed to save channels to localStorage", error);
+    }
+  };
+  
+  const handleUpdateChannels = () => {
+    setChannelIds([]);
+    setAnalysisData(null);
+    try {
+      localStorage.removeItem('worship-insights-channels');
+    } catch (error) {
+      console.error("Failed to remove channels from localStorage", error);
+    }
+  };
+
+  const showDashboard = !isLoading && channelIds.length > 0 && analysisData;
+
+  return (
+    <div className="flex min-h-screen flex-col bg-background font-body">
+      <Header />
+      <main className="flex-grow p-4 md:p-8">
+        <div className="mx-auto max-w-7xl">
+          {isLoading ? (
+            <LoadingSkeleton />
+          ) : showDashboard ? (
+            <Dashboard data={analysisData} onUpdateChannels={handleUpdateChannels} />
+          ) : (
+            <ChannelForm onSave={handleSaveChannels} isUpdating={isUpdating} />
+          )}
+        </div>
+      </main>
+    </div>
+  );
 }
