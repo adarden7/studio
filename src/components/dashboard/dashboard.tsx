@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { ServiceCompositionCharts } from './service-composition-charts';
 import { ContentDeepDiveTable } from './content-deep-dive-table';
 import { EngagementChart } from './engagement-chart';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Slider } from '@/components/ui/slider';
