@@ -9,6 +9,9 @@ import { Header } from '@/components/header';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { useToast } from '@/hooks/use-toast';
+import { Sidebar, SidebarContent, SidebarInset, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarTrigger } from '@/components/ui/sidebar';
+import { AreaChart, ListVideo, Telescope } from 'lucide-react';
+import { useSidebar } from '@/components/ui/sidebar';
 
 const LoadingSkeleton = () => (
   <div className="space-y-8">
@@ -37,6 +40,8 @@ const LoadingSkeleton = () => (
   </div>
 );
 
+type AnalysisView = 'all' | 'composition' | 'deep-dive' | 'engagement';
+
 
 export default function Home() {
   const [channelIds, setChannelIds] = useState<string[]>([]);
@@ -44,6 +49,7 @@ export default function Home() {
   const [analysisData, setAnalysisData] = useState<AnalyzedVideo[] | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isUpdating, setIsUpdating] = useState(false);
+  const [activeView, setActiveView] = useState<AnalysisView>('all');
   const { toast } = useToast();
 
   useEffect(() => {
@@ -125,21 +131,52 @@ export default function Home() {
   };
 
   const showDashboard = !isLoading && analysisData && analysisData.length > 0;
+  
+  const Nav = () => {
+    const { state } = useSidebar();
+    const collapsible = state === "collapsed";
+    return (
+        <Sidebar>
+            <SidebarContent>
+                <SidebarMenu>
+                    <SidebarMenuItem>
+                        <SidebarMenuButton isActive={activeView === 'all'} onClick={() => setActiveView('all')} tooltip={collapsible ? 'All sections' : undefined}><Telescope />All Sections</SidebarMenuButton>
+                    </SidebarMenuItem>
+                    <SidebarMenuItem>
+                        <SidebarMenuButton isActive={activeView === 'composition'} onClick={() => setActiveView('composition')} tooltip={collapsible ? 'Service composition' : undefined}><AreaChart />Service Composition</SidebarMenuButton>
+                    </SidebarMenuItem>
+                    <SidebarMenuItem>
+                        <SidebarMenuButton isActive={activeView === 'deep-dive'} onClick={() => setActiveView('deep-dive')} tooltip={collapsible ? 'Content deep-dive' : undefined}><ListVideo />Content Deep Dive</SidebarMenuButton>
+                    </SidebarMenuItem>
+                    <SidebarMenuItem>
+                        <SidebarMenuButton isActive={activeView === 'engagement'} onClick={() => setActiveView('engagement')} tooltip={collapsible ? 'Engagement' : undefined}><AreaChart />Engagement</SidebarMenuButton>
+                    </SidebarMenuItem>
+                </SidebarMenu>
+            </SidebarContent>
+        </Sidebar>
+    );
+  };
+
 
   return (
     <div className="flex min-h-screen flex-col bg-background font-body">
       <Header />
-      <main className="flex-grow p-4 md:p-8">
-        <div className="mx-auto max-w-7xl">
-          {isLoading ? (
-            <LoadingSkeleton />
-          ) : showDashboard ? (
-            <Dashboard data={analysisData} onUpdateChannels={handleUpdateChannels} />
-          ) : (
-            <ChannelForm onSave={handleSave} isUpdating={isUpdating} />
-          )}
-        </div>
-      </main>
+      <div className="flex flex-1">
+        {showDashboard && <Nav />}
+        <SidebarInset className="flex-1">
+          <main className="flex-grow p-4 md:p-8">
+            <div className="mx-auto max-w-7xl">
+              {isLoading ? (
+                <LoadingSkeleton />
+              ) : showDashboard ? (
+                <Dashboard data={analysisData} onUpdateChannels={handleUpdateChannels} activeView={activeView} />
+              ) : (
+                <ChannelForm onSave={handleSave} isUpdating={isUpdating} />
+              )}
+            </div>
+          </main>
+        </SidebarInset>
+      </div>
     </div>
   );
 }
