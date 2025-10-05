@@ -2,6 +2,7 @@
 
 import type { AnalyzedVideo, RawVideo, Channel } from '@/lib/types';
 import { analyzeVideoContent } from '@/ai/flows/analyze-video-content';
+import { findChannelWebsite } from '@/ai/flows/find-channel-website';
 
 const YOUTUBE_API_URL = 'https://www.googleapis.com/youtube/v3';
 
@@ -34,14 +35,25 @@ export async function validateApiKey(apiKey: string): Promise<{isValid: boolean,
 }
 
 async function getChannelDetails(channelId: string, apiKey: string): Promise<Channel> {
-  const response = await fetch(`${YOUTUBE_API_URL}/channels?part=snippet&id=${channelId}&key=${apiKey}`);
+  const response = await fetch(`${YOUTUBE_API_URL}/channels?part=snippet,brandingSettings&id=${channelId}&key=${apiKey}`);
   const data = await response.json();
   if (data.items && data.items.length > 0) {
-    const snippet = data.items[0].snippet;
+    const item = data.items[0];
+    const snippet = item.snippet;
+    const branding = item.brandingSettings;
+    
+    const websiteAnalysis = await findChannelWebsite({
+        title: snippet.title,
+        description: snippet.description,
+        unsubscribedTrailer: branding?.channel?.unsubscribedTrailer,
+    });
+
+
     return {
       id: channelId,
       name: snippet.title,
       avatarUrl: snippet.thumbnails.default.url,
+      websiteUrl: websiteAnalysis.website,
     };
   }
   throw new Error(`Could not fetch details for channel ${channelId}`);

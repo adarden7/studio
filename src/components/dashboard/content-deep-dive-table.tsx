@@ -5,7 +5,7 @@ import type { AnalyzedVideo } from '@/lib/types';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { ArrowUpDown } from 'lucide-react';
+import { ArrowUpDown, Link } from 'lucide-react';
 import Image from 'next/image';
 
 type SortableKey = 'channel.name' | 'title' | 'thematicConsistency' | 'estimatedNumberOfSongs';
@@ -62,6 +62,7 @@ export function ContentDeepDiveTable({ data }: { data: AnalyzedVideo[] }) {
             <TableHeader>
               <TableRow>
                 <SortableHeader sortKey="channel.name">Channel</SortableHeader>
+                <TableHead>Website</TableHead>
                 <SortableHeader sortKey="title">Service Title</SortableHeader>
                 <SortableHeader sortKey="thematicConsistency">Theme</SortableHeader>
                 <SortableHeader sortKey="estimatedNumberOfSongs"># of Songs</SortableHeader>
@@ -81,6 +82,16 @@ export function ContentDeepDiveTable({ data }: { data: AnalyzedVideo[] }) {
                       />
                       <span className="font-medium">{video.channel.name}</span>
                     </div>
+                  </TableCell>
+                  <TableCell>
+                    {video.channel.websiteUrl ? (
+                      <a href={video.channel.websiteUrl} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 hover:underline">
+                        <Link className="h-4 w-4" />
+                        Visit
+                      </a>
+                    ) : (
+                      <span className="text-muted-foreground">N/A</span>
+                    )}
                   </TableCell>
                   <TableCell>{video.title}</TableCell>
                   <TableCell>{video.thematicConsistency}</TableCell>

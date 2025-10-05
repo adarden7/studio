@@ -2,6 +2,7 @@ export type Channel = {
   id: string;
   name: string;
   avatarUrl: string;
+  websiteUrl?: string;
 };
 
 export type RawVideo = {
