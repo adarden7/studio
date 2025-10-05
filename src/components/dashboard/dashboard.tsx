@@ -41,7 +41,7 @@ export function Dashboard({ data, onUpdateChannels, activeView }: DashboardProps
     } catch (e) {
       console.error('Failed to get primary channel from local storage', e);
     }
-  }, []);
+  }, [data]);
 
   const filteredData = useMemo(() => {
     let services = data;

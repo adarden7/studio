@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { getAnalysisData, validateApiKey } from '@/app/actions/dashboard.actions';
 import type { AnalyzedVideo } from '@/lib/types';
 import { ChannelForm, type ChannelFormValues } from '@/components/dashboard/channel-form';
@@ -8,9 +8,16 @@ import { Dashboard } from '@/components/dashboard/dashboard';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { useToast } from '@/hooks/use-toast';
-import { Sidebar, SidebarContent, SidebarHeader, SidebarInset, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarTrigger } from '@/components/ui/sidebar';
-import { AreaChart, ListVideo, Music4, Telescope } from 'lucide-react';
+import { Sidebar, SidebarContent, SidebarHeader, SidebarInset, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarGroup, SidebarGroupLabel, SidebarSeparator } from '@/components/ui/sidebar';
+import { AreaChart, ListVideo, Music4, Telescope, Filter, X } from 'lucide-react';
 import { useSidebar } from '@/components/ui/sidebar';
+import { DateRange } from 'react-day-picker';
+import { addDays } from 'date-fns';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Button } from '@/components/ui/button';
+import { Calendar } from '@/components/ui/calendar';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Label } from '@/components/ui/label';
 
 const LoadingSkeleton = () => (
   <div className="space-y-8">
@@ -51,6 +58,11 @@ export default function Home() {
   const [activeView, setActiveView] = useState<AnalysisView>('all');
   const { toast } = useToast();
 
+  // Filters
+  const [dateRange, setDateRange] = useState<DateRange | undefined>();
+  const [selectedChannelFilters, setSelectedChannelFilters] = useState<string[]>([]);
+
+
   useEffect(() => {
     try {
       const savedChannels = localStorage.getItem('worship-insights-channels');
@@ -64,6 +76,7 @@ export default function Home() {
 
       if (ids && ids.length > 0 && savedApiKey) {
         setChannelIds(ids);
+        setSelectedChannelFilters(ids);
         handleFetchData(ids, savedApiKey);
       } else {
         setIsLoading(false);
@@ -103,7 +116,7 @@ export default function Home() {
       localStorage.setItem('worship-insights-channels', JSON.stringify(ids));
       localStorage.setItem('worship-insights-apikey', key);
       setChannelIds(ids);
-      setApiKey(key);
+      setSelectedChannelFilters(ids);
       setAnalysisData(null);
       setIsLoading(true); // Show loading skeleton while fetching new data
       await handleFetchData(ids, key);
@@ -131,9 +144,61 @@ export default function Home() {
 
   const showDashboard = !isLoading && analysisData && analysisData.length > 0;
   
+  const uniqueChannels = useMemo(() => {
+    if (!analysisData) return [];
+    const seen = new Set();
+    return analysisData.reduce((acc, video) => {
+      if (!seen.has(video.channel.id)) {
+        seen.add(video.channel.id);
+        acc.push(video.channel);
+      }
+      return acc;
+    }, [] as typeof analysisData[0]['channel'][]);
+  }, [analysisData]);
+  
+  const filteredData = useMemo(() => {
+    if (!analysisData) return [];
+    let filtered = analysisData;
+    
+    // Date range filter
+    if (dateRange?.from) {
+      filtered = filtered.filter(item => {
+        const itemDate = new Date(item.uploadDate);
+        return itemDate >= (dateRange.from as Date);
+      });
+    }
+    if (dateRange?.to) {
+        filtered = filtered.filter(item => {
+            const itemDate = new Date(item.uploadDate);
+            return itemDate <= (dateRange.to as Date);
+        });
+    }
+
+    // Channel filter
+    if (selectedChannelFilters.length > 0) {
+      filtered = filtered.filter(item => selectedChannelFilters.includes(item.channel.id));
+    }
+    
+    return filtered;
+  }, [analysisData, dateRange, selectedChannelFilters]);
+  
+  const handleChannelFilterChange = (channelId: string) => {
+    setSelectedChannelFilters(prev => 
+      prev.includes(channelId) 
+        ? prev.filter(id => id !== channelId) 
+        : [...prev, channelId]
+    );
+  };
+  
+  const clearFilters = () => {
+    setDateRange(undefined);
+    setSelectedChannelFilters(channelIds);
+  }
+
   const Nav = () => {
     const { state } = useSidebar();
     const collapsible = state === "collapsed";
+
     return (
         <Sidebar>
             <SidebarHeader>
@@ -148,19 +213,81 @@ export default function Home() {
             </SidebarHeader>
             <SidebarContent>
                 <SidebarMenu>
-                    <SidebarMenuItem>
-                        <SidebarMenuButton isActive={activeView === 'all'} onClick={() => setActiveView('all')} tooltip={collapsible ? 'All sections' : undefined}><Telescope />All Sections</SidebarMenuButton>
-                    </SidebarMenuItem>
-                    <SidebarMenuItem>
-                        <SidebarMenuButton isActive={activeView === 'composition'} onClick={() => setActiveView('composition')} tooltip={collapsible ? 'Service composition' : undefined}><AreaChart />Service Composition</SidebarMenuButton>
-                    </SidebarMenuItem>
-                    <SidebarMenuItem>
-                        <SidebarMenuButton isActive={activeView === 'deep-dive'} onClick={() => setActiveView('deep-dive')} tooltip={collapsible ? 'Content deep-dive' : undefined}><ListVideo />Content Deep Dive</SidebarMenuButton>
-                    </SidebarMenuItem>
-                    <SidebarMenuItem>
-                        <SidebarMenuButton isActive={activeView === 'engagement'} onClick={() => setActiveView('engagement')} tooltip={collapsible ? 'Engagement' : undefined}><AreaChart />Engagement</SidebarMenuButton>
-                    </SidebarMenuItem>
+                    <SidebarGroup>
+                        <SidebarGroupLabel>Views</SidebarGroupLabel>
+                        <SidebarMenuItem>
+                            <SidebarMenuButton isActive={activeView === 'all'} onClick={() => setActiveView('all')} tooltip={collapsible ? 'All sections' : undefined}><Telescope />All Sections</SidebarMenuButton>
+                        </SidebarMenuItem>
+                        <SidebarMenuItem>
+                            <SidebarMenuButton isActive={activeView === 'composition'} onClick={() => setActiveView('composition')} tooltip={collapsible ? 'Service composition' : undefined}><AreaChart />Service Composition</SidebarMenuButton>
+                        </SidebarMenuItem>
+                        <SidebarMenuItem>
+                            <SidebarMenuButton isActive={activeView === 'deep-dive'} onClick={() => setActiveView('deep-dive')} tooltip={collapsible ? 'Content deep-dive' : undefined}><ListVideo />Content Deep Dive</SidebarMenuButton>
+                        </SidebarMenuItem>
+                        <SidebarMenuItem>
+                            <SidebarMenuButton isActive={activeView === 'engagement'} onClick={() => setActiveView('engagement')} tooltip={collapsible ? 'Engagement' : undefined}><AreaChart />Engagement</SidebarMenuButton>
+                        </SidebarMenuItem>
+                    </SidebarGroup>
                 </SidebarMenu>
+                <SidebarSeparator />
+                 <SidebarGroup>
+                    <SidebarGroupLabel className="flex items-center gap-2"><Filter size={16} />Filters</SidebarGroupLabel>
+                    <div className="p-2 space-y-4 group-data-[collapsible=icon]:hidden">
+                        <div>
+                            <Label className="text-xs text-muted-foreground">Date Range</Label>
+                            <Popover>
+                                <PopoverTrigger asChild>
+                                    <Button
+                                    variant={"outline"}
+                                    className="w-full justify-start text-left font-normal mt-1"
+                                    >
+                                    {dateRange?.from ? (
+                                        dateRange.to ? (
+                                        <>
+                                            {new Date(dateRange.from).toLocaleDateString()} - {new Date(dateRange.to).toLocaleDateString()}
+                                        </>
+                                        ) : (
+                                            new Date(dateRange.from).toLocaleDateString()
+                                        )
+                                    ) : (
+                                        <span>Pick a date range</span>
+                                    )}
+                                    </Button>
+                                </PopoverTrigger>
+                                <PopoverContent className="w-auto p-0" align="start">
+                                    <Calendar
+                                        initialFocus
+                                        mode="range"
+                                        defaultMonth={dateRange?.from}
+                                        selected={dateRange}
+                                        onSelect={setDateRange}
+                                        numberOfMonths={2}
+                                    />
+                                </PopoverContent>
+                            </Popover>
+                        </div>
+                        {channelIds.length > 1 && (
+                            <div>
+                                <Label className="text-xs text-muted-foreground">Channels</Label>
+                                <div className="space-y-2 mt-1">
+                                    {uniqueChannels.map(channel => (
+                                        <div key={channel.id} className="flex items-center space-x-2">
+                                            <Checkbox 
+                                                id={`filter-${channel.id}`} 
+                                                checked={selectedChannelFilters.includes(channel.id)} 
+                                                onCheckedChange={() => handleChannelFilterChange(channel.id)}
+                                            />
+                                            <Label htmlFor={`filter-${channel.id}`} className="text-sm font-normal">{channel.name}</Label>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+                        <Button variant="ghost" size="sm" onClick={clearFilters} className="w-full justify-start text-muted-foreground">
+                            <X className="mr-2 h-4 w-4" /> Clear Filters
+                        </Button>
+                    </div>
+                </SidebarGroup>
             </SidebarContent>
         </Sidebar>
     );
@@ -177,7 +304,7 @@ export default function Home() {
               {isLoading ? (
                 <LoadingSkeleton />
               ) : showDashboard ? (
-                <Dashboard data={analysisData} onUpdateChannels={handleUpdateChannels} activeView={activeView} />
+                <Dashboard data={filteredData} onUpdateChannels={handleUpdateChannels} activeView={activeView} />
               ) : (
                 <ChannelForm onSave={handleSave} isUpdating={isUpdating} />
               )}
