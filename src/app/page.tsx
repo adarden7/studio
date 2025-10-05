@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import { getAnalysisData } from '@/app/actions/dashboard.actions';
 import type { AnalyzedVideo } from '@/lib/types';
-import { ChannelForm } from '@/components/dashboard/channel-form';
+import { ChannelForm, type ChannelFormValues } from '@/components/dashboard/channel-form';
 import { Dashboard } from '@/components/dashboard/dashboard';
 import { Header } from '@/components/header';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -39,6 +39,7 @@ const LoadingSkeleton = () => (
 
 export default function Home() {
   const [channelIds, setChannelIds] = useState<string[]>([]);
+  const [apiKey, setApiKey] = useState<string>('');
   const [analysisData, setAnalysisData] = useState<AnalyzedVideo[] | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isUpdating, setIsUpdating] = useState(false);
@@ -46,50 +47,61 @@ export default function Home() {
   useEffect(() => {
     try {
       const savedChannels = localStorage.getItem('worship-insights-channels');
-      if (savedChannels) {
-        const ids = JSON.parse(savedChannels);
-        if (ids && ids.length > 0) {
-          setChannelIds(ids);
-          handleFetchData(ids);
-        } else {
-          setIsLoading(false);
-        }
+      const savedApiKey = localStorage.getItem('worship-insights-apikey');
+      
+      const ids = savedChannels ? JSON.parse(savedChannels) : [];
+      
+      if (savedApiKey) {
+        setApiKey(savedApiKey);
+      }
+
+      if (ids && ids.length > 0 && savedApiKey) {
+        setChannelIds(ids);
+        handleFetchData(ids, savedApiKey);
       } else {
         setIsLoading(false);
       }
     } catch (error) {
-      console.error("Failed to parse channels from localStorage", error);
+      console.error("Failed to parse from localStorage", error);
       setIsLoading(false);
     }
   }, []);
 
-  const handleFetchData = async (ids: string[]) => {
+  const handleFetchData = async (ids: string[], key: string) => {
+    if (!key) {
+      setIsLoading(false);
+      return;
+    }
     setIsUpdating(true);
-    const data = await getAnalysisData(ids);
+    const data = await getAnalysisData(ids, key);
     setAnalysisData(data);
     setIsLoading(false);
     setIsUpdating(false);
   };
 
-  const handleSaveChannels = (ids: string[]) => {
+  const handleSave = ({ channelIds: ids, apiKey: key }: ChannelFormValues) => {
     try {
       localStorage.setItem('worship-insights-channels', JSON.stringify(ids));
+      localStorage.setItem('worship-insights-apikey', key);
       setChannelIds(ids);
+      setApiKey(key);
       setAnalysisData(null);
       setIsLoading(true); // Show loading skeleton while fetching new data
-      handleFetchData(ids);
+      handleFetchData(ids, key);
     } catch (error) {
-      console.error("Failed to save channels to localStorage", error);
+      console.error("Failed to save to localStorage", error);
     }
   };
   
   const handleUpdateChannels = () => {
     setChannelIds([]);
+    setApiKey('');
     setAnalysisData(null);
     try {
       localStorage.removeItem('worship-insights-channels');
+      localStorage.removeItem('worship-insights-apikey');
     } catch (error) {
-      console.error("Failed to remove channels from localStorage", error);
+      console.error("Failed to remove from localStorage", error);
     }
   };
 
@@ -105,7 +117,7 @@ export default function Home() {
           ) : showDashboard ? (
             <Dashboard data={analysisData} onUpdateChannels={handleUpdateChannels} />
           ) : (
-            <ChannelForm onSave={handleSaveChannels} isUpdating={isUpdating} />
+            <ChannelForm onSave={handleSave} isUpdating={isUpdating} />
           )}
         </div>
       </main>
