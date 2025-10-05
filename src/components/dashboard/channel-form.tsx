@@ -48,12 +48,12 @@ export function ChannelForm({ onSave, isUpdating }: ChannelFormProps) {
     }
     if (savedChannels) {
       try {
-        const parsedChannels = JSON.parse(savedChannels);
+        const parsedChannels: string[] = JSON.parse(savedChannels);
         if (Array.isArray(parsedChannels)) {
           form.setValue('channelIds', parsedChannels.join('\n'));
         }
       } catch (e) {
-        // ignore
+        // ignore if parsing fails
       }
     }
   }, [form]);
