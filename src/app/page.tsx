@@ -5,12 +5,11 @@ import { getAnalysisData, validateApiKey } from '@/app/actions/dashboard.actions
 import type { AnalyzedVideo } from '@/lib/types';
 import { ChannelForm, type ChannelFormValues } from '@/components/dashboard/channel-form';
 import { Dashboard } from '@/components/dashboard/dashboard';
-import { Header } from '@/components/header';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { useToast } from '@/hooks/use-toast';
-import { Sidebar, SidebarContent, SidebarInset, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarTrigger } from '@/components/ui/sidebar';
-import { AreaChart, ListVideo, Telescope } from 'lucide-react';
+import { Sidebar, SidebarContent, SidebarHeader, SidebarInset, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarTrigger } from '@/components/ui/sidebar';
+import { AreaChart, ListVideo, Music4, Telescope } from 'lucide-react';
 import { useSidebar } from '@/components/ui/sidebar';
 
 const LoadingSkeleton = () => (
@@ -137,6 +136,16 @@ export default function Home() {
     const collapsible = state === "collapsed";
     return (
         <Sidebar>
+            <SidebarHeader>
+                 <div className="flex items-center gap-3 p-1">
+                    <div className="bg-primary/10 text-primary p-2 rounded-lg">
+                    <Music4 className="size-6" />
+                    </div>
+                    <h1 className="text-xl font-bold tracking-tight text-foreground group-data-[collapsible=icon]:hidden">
+                    Worship Insights
+                    </h1>
+                </div>
+            </SidebarHeader>
             <SidebarContent>
                 <SidebarMenu>
                     <SidebarMenuItem>
@@ -160,7 +169,6 @@ export default function Home() {
 
   return (
     <div className="flex min-h-screen flex-col bg-background font-body">
-      <Header />
       <div className="flex flex-1">
         {showDashboard && <Nav />}
         <SidebarInset className="flex-1">
