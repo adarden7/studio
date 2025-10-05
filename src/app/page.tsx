@@ -104,23 +104,27 @@ export default function Home() {
       await handleFetchData(ids, key);
     } catch (error) {
       console.error("Failed to save to localStorage", error);
+      toast({
+        variant: "destructive",
+        title: "Error Saving Settings",
+        description: "Could not save settings to local storage.",
+      });
       setIsUpdating(false);
     }
   };
   
   const handleUpdateChannels = () => {
-    setChannelIds([]);
-    setApiKey('');
     setAnalysisData(null);
+    setChannelIds([]);
+    // Keep API key in state and local storage
     try {
       localStorage.removeItem('worship-insights-channels');
-      localStorage.removeItem('worship-insights-apikey');
     } catch (error) {
       console.error("Failed to remove from localStorage", error);
     }
   };
 
-  const showDashboard = !isLoading && channelIds.length > 0 && analysisData;
+  const showDashboard = !isLoading && analysisData && analysisData.length > 0;
 
   return (
     <div className="flex min-h-screen flex-col bg-background font-body">

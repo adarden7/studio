@@ -53,13 +53,15 @@ async function getLatestVideosForChannel(channelId: string, apiKey: string, maxR
   const channelResponse = await fetch(`${YOUTUBE_API_URL}/channels?part=contentDetails&id=${channelId}&key=${apiKey}`);
   const channelData = await channelResponse.json();
   if (!channelData.items || channelData.items.length === 0) {
+    console.warn(`No channel data found for ${channelId}`);
     return [];
   }
   const uploadsPlaylistId = channelData.items[0].contentDetails?.relatedPlaylists?.uploads;
 
   if (!uploadsPlaylistId) {
+    console.log(`No uploads playlist for ${channelId}, falling back to search.`);
     // Fallback for channels that might not have a public uploads playlist in contentDetails
-    // by searching for their latest videos. This is less reliable.
+    // by searching for their latest videos.
     const searchResponse = await fetch(`${YOUTUBE_API_URL}/search?part=snippet&channelId=${channelId}&order=date&type=video&maxResults=${maxResults}&key=${apiKey}`);
     const searchData = await searchResponse.json();
     const videoIds = searchData.items?.map((item: any) => item.id.videoId).join(',');
@@ -86,8 +88,8 @@ async function getVideosDetails(videoIds: string, apiKey: string): Promise<RawVi
       title: item.snippet.title,
       description: item.snippet.description,
       uploadDate: item.snippet.publishedAt,
-      viewCount: parseInt(item.statistics.viewCount, 10) || 0,
-      commentCount: parseInt(item.statistics.commentCount, 10) || 0,
+      viewCount: parseInt(item.statistics?.viewCount, 10) || 0,
+      commentCount: parseInt(item.statistics?.commentCount, 10) || 0,
     })) || [];
 }
 
@@ -108,6 +110,10 @@ export async function getAnalysisData(channelIds: string[], apiKey: string): Pro
         getChannelDetails(id, apiKey),
         getLatestVideosForChannel(id, apiKey, 10)
       ]);
+
+      if (!videos || videos.length === 0) {
+        return [];
+      }
 
       const analysisPromises = videos.map(video =>
         analyzeVideoContent({ title: video.title, description: video.description })
