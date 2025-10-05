@@ -1,13 +1,14 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { getAnalysisData } from '@/app/actions/dashboard.actions';
+import { getAnalysisData, validateApiKey } from '@/app/actions/dashboard.actions';
 import type { AnalyzedVideo } from '@/lib/types';
 import { ChannelForm, type ChannelFormValues } from '@/components/dashboard/channel-form';
 import { Dashboard } from '@/components/dashboard/dashboard';
 import { Header } from '@/components/header';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
+import { useToast } from '@/hooks/use-toast';
 
 const LoadingSkeleton = () => (
   <div className="space-y-8">
@@ -43,6 +44,7 @@ export default function Home() {
   const [analysisData, setAnalysisData] = useState<AnalyzedVideo[] | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isUpdating, setIsUpdating] = useState(false);
+  const { toast } = useToast();
 
   useEffect(() => {
     try {
@@ -79,7 +81,19 @@ export default function Home() {
     setIsUpdating(false);
   };
 
-  const handleSave = ({ channelIds: ids, apiKey: key }: ChannelFormValues) => {
+  const handleSave = async ({ channelIds: ids, apiKey: key }: ChannelFormValues) => {
+    setIsUpdating(true);
+    const validation = await validateApiKey(key);
+    if (!validation.isValid) {
+      toast({
+        variant: 'destructive',
+        title: 'Invalid API Key',
+        description: validation.message || 'Please check your YouTube API key and try again.',
+      });
+      setIsUpdating(false);
+      return;
+    }
+
     try {
       localStorage.setItem('worship-insights-channels', JSON.stringify(ids));
       localStorage.setItem('worship-insights-apikey', key);
@@ -87,9 +101,10 @@ export default function Home() {
       setApiKey(key);
       setAnalysisData(null);
       setIsLoading(true); // Show loading skeleton while fetching new data
-      handleFetchData(ids, key);
+      await handleFetchData(ids, key);
     } catch (error) {
       console.error("Failed to save to localStorage", error);
+      setIsUpdating(false);
     }
   };
   

@@ -5,6 +5,30 @@ import { analyzeVideoContent } from '@/ai/flows/analyze-video-content';
 
 const YOUTUBE_API_URL = 'https://www.googleapis.com/youtube/v3';
 
+export async function validateApiKey(apiKey: string): Promise<{isValid: boolean, message?: string}> {
+  if (!apiKey) {
+    return { isValid: false, message: 'API key is missing.' };
+  }
+  try {
+    // Check against a known valid channel ID (GoogleDevelopers) to test the key.
+    const response = await fetch(`${YOUTUBE_API_URL}/channels?part=snippet&id=UC_x5XG1OV2P6uZZ5FSM9Ttw&key=${apiKey}`);
+    const data = await response.json();
+
+    if (response.status === 200 && data.items) {
+      return { isValid: true };
+    }
+    
+    if (data.error) {
+      return { isValid: false, message: data.error.message || 'Invalid API Key.' };
+    }
+
+    return { isValid: false, message: 'Could not validate API key.' };
+  } catch (error) {
+    console.error("API key validation error:", error);
+    return { isValid: false, message: 'An unexpected error occurred during validation.' };
+  }
+}
+
 async function getChannelDetails(channelId: string, apiKey: string): Promise<Channel> {
   const response = await fetch(`${YOUTUBE_API_URL}/channels?part=snippet&id=${channelId}&key=${apiKey}`);
   const data = await response.json();
