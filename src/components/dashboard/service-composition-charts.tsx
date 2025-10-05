@@ -40,6 +40,8 @@ export function ServiceCompositionCharts({ data, primaryChannelId }: ChartProps)
 
   const pieChartData = useMemo(() => {
     const primaryChannelVideos = data.filter(item => item.channel.id === primaryChannelId);
+    if (primaryChannelVideos.length === 0) return [];
+    
     const styleCounts = primaryChannelVideos.reduce((acc, video) => {
       acc[video.songStyleClassification] = (acc[video.songStyleClassification] || 0) + 1;
       return acc;
@@ -75,20 +77,26 @@ export function ServiceCompositionCharts({ data, primaryChannelId }: ChartProps)
           </div>
 
           <div className="flex flex-col">
-            <h3 className="mb-4 text-center font-semibold">{`Song Style Distribution (${primaryChannelName})`}</h3>
-            <div className="flex-grow">
-              <ChartContainer config={pieChartConfig} className="min-h-[250px] w-full">
-                <PieChart accessibilityLayer>
-                  <Tooltip content={<ChartTooltipContent nameKey="name" hideLabel />} />
-                  <Pie data={pieChartData} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={80} label>
-                     {pieChartData.map((entry) => (
-                      <Cell key={`cell-${entry.name}`} fill={entry.fill} />
-                    ))}
-                  </Pie>
-                  <ChartLegend content={<ChartLegendContent nameKey="name" />} />
-                </PieChart>
-              </ChartContainer>
-            </div>
+            <h3 className="mb-4 text-center font-semibold">{`Song Style Distribution ${primaryChannelName ? `(${primaryChannelName})` : ''}`}</h3>
+            {pieChartData.length > 0 ? (
+              <div className="flex-grow">
+                <ChartContainer config={pieChartConfig} className="min-h-[250px] w-full">
+                  <PieChart accessibilityLayer>
+                    <Tooltip content={<ChartTooltipContent nameKey="name" hideLabel />} />
+                    <Pie data={pieChartData} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={80} label>
+                       {pieChartData.map((entry) => (
+                        <Cell key={`cell-${entry.name}`} fill={entry.fill} />
+                      ))}
+                    </Pie>
+                    <ChartLegend content={<ChartLegendContent nameKey="name" />} />
+                  </PieChart>
+                </ChartContainer>
+              </div>
+            ) : (
+              <div className="flex-grow flex items-center justify-center text-muted-foreground">
+                No data available for the primary channel.
+              </div>
+            )}
           </div>
 
         </div>

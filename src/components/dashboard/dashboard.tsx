@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { ServiceCompositionCharts } from './service-composition-charts';
 import { ContentDeepDiveTable } from './content-deep-dive-table';
 import { EngagementChart } from './engagement-chart';
+import { useEffect, useState } from 'react';
 
 type DashboardProps = {
   data: AnalyzedVideo[];
@@ -12,9 +13,22 @@ type DashboardProps = {
 };
 
 export function Dashboard({ data, onUpdateChannels }: DashboardProps) {
-  // Determine primary channel from the first entry in the user's list.
-  // We find which channelId from the data was first in that list.
-  const primaryChannelId = data.length > 0 ? data[0].channel.id : '';
+  const [primaryChannelId, setPrimaryChannelId] = useState<string | null>(null);
+
+  useEffect(() => {
+    try {
+      const savedChannels = localStorage.getItem('worship-insights-channels');
+      if (savedChannels) {
+        const ids = JSON.parse(savedChannels);
+        if (Array.isArray(ids) && ids.length > 0) {
+          setPrimaryChannelId(ids[0]);
+        }
+      }
+    } catch (e) {
+      console.error('Failed to get primary channel from local storage', e);
+    }
+  }, []);
+
 
   return (
     <div className="space-y-8 animate-in fade-in-50 duration-500">
@@ -23,11 +37,13 @@ export function Dashboard({ data, onUpdateChannels }: DashboardProps) {
         <Button onClick={onUpdateChannels} variant="outline">Update Channels</Button>
       </div>
 
-      <div className="grid grid-cols-1 gap-8">
-        <ServiceCompositionCharts data={data} primaryChannelId={primaryChannelId} />
-        <ContentDeepDiveTable data={data} />
-        <EngagementChart data={data} />
-      </div>
+      {primaryChannelId && (
+        <div className="grid grid-cols-1 gap-8">
+          <ServiceCompositionCharts data={data} primaryChannelId={primaryChannelId} />
+          <ContentDeepDiveTable data={data} />
+          <EngagementChart data={data} />
+        </div>
+      )}
     </div>
   );
 }
