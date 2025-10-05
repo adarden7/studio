@@ -30,7 +30,7 @@ export function ServiceCompositionCharts({ data, primaryChannelId }: ChartProps)
     return channels.map(channelName => {
       const channelVideos = data.filter(item => item.channel.name === channelName);
       const totalSongs = channelVideos.reduce((acc, video) => acc + video.estimatedNumberOfSongs, 0);
-      const avgSongs = totalSongs / channelVideos.length;
+      const avgSongs = channelVideos.length > 0 ? totalSongs / channelVideos.length : 0;
       return {
         channel: channelName,
         avgSongs: parseFloat(avgSongs.toFixed(2)),

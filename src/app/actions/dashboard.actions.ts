@@ -2,6 +2,7 @@
 
 import { MOCK_ANALYSIS_DATA } from '@/lib/mock-data';
 import type { AnalyzedVideo } from '@/lib/types';
+import { analyzeVideoContent } from '@/ai/flows/analyze-video-content';
 
 export async function getAnalysisData(channelIds: string[]): Promise<AnalyzedVideo[]> {
   // Simulate network delay to mimic a real API call
@@ -15,6 +16,13 @@ export async function getAnalysisData(channelIds: string[]): Promise<AnalyzedVid
   // and the Gemini AI API, using the provided channelIds.
   // For this demo, we filter our mock data to simulate the response.
   const filteredData = MOCK_ANALYSIS_DATA.filter(video => channelIds.includes(video.channel.id));
+
+  const analysisPromises = filteredData.map(video => 
+    analyzeVideoContent({ title: video.title, description: video.description })
+      .then(analysis => ({ ...video, ...analysis }))
+  );
   
-  return filteredData;
+  const analyzedData = await Promise.all(analysisPromises);
+  
+  return analyzedData;
 }
