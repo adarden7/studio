@@ -9,6 +9,7 @@ import { useMemo } from 'react';
 type ChartProps = {
   data: AnalyzedVideo[];
   primaryChannelId: string;
+  isCompareMode: boolean;
 };
 
 const barChartConfig = {
@@ -24,7 +25,7 @@ const pieChartConfig = {
   Hybrid: { label: 'Hybrid', color: 'hsl(var(--chart-3))' },
 };
 
-export function ServiceCompositionCharts({ data, primaryChannelId }: ChartProps) {
+export function ServiceCompositionCharts({ data, primaryChannelId, isCompareMode }: ChartProps) {
   const barChartData = useMemo(() => {
     const channels = [...new Set(data.map(item => item.channel.name))];
     return channels.map(channelName => {
@@ -39,16 +40,16 @@ export function ServiceCompositionCharts({ data, primaryChannelId }: ChartProps)
   }, [data]);
 
   const pieChartData = useMemo(() => {
-    const primaryChannelVideos = data.filter(item => item.channel.id === primaryChannelId);
-    if (primaryChannelVideos.length === 0) return [];
+    const channelVideos = data.filter(item => isCompareMode || item.channel.id === primaryChannelId);
+    if (channelVideos.length === 0) return [];
     
-    const styleCounts = primaryChannelVideos.reduce((acc, video) => {
+    const styleCounts = channelVideos.reduce((acc, video) => {
       acc[video.songStyleClassification] = (acc[video.songStyleClassification] || 0) + 1;
       return acc;
     }, {} as Record<string, number>);
     
     return Object.entries(styleCounts).map(([name, value]) => ({ name, value, fill: pieChartConfig[name as keyof typeof pieChartConfig]?.color }));
-  }, [data, primaryChannelId]);
+  }, [data, primaryChannelId, isCompareMode]);
   
   const primaryChannelName = data.find(v => v.channel.id === primaryChannelId)?.channel.name;
 
@@ -77,7 +78,9 @@ export function ServiceCompositionCharts({ data, primaryChannelId }: ChartProps)
           </div>
 
           <div className="flex flex-col">
-            <h3 className="mb-4 text-center font-semibold">{`Song Style Distribution ${primaryChannelName ? `(${primaryChannelName})` : ''}`}</h3>
+             <h3 className="mb-4 text-center font-semibold">
+              {isCompareMode ? 'Overall Song Style Distribution' : `Song Style Distribution ${primaryChannelName ? `(${primaryChannelName})` : ''}`}
+            </h3>
             {pieChartData.length > 0 ? (
               <div className="flex-grow">
                 <ChartContainer config={pieChartConfig} className="min-h-[250px] w-full">

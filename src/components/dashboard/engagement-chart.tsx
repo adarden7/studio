@@ -8,6 +8,7 @@ import { useMemo } from 'react';
 
 type ChartProps = {
   data: AnalyzedVideo[];
+  isCompareMode: boolean;
 };
 
 const chartConfig = {
@@ -21,25 +22,26 @@ const chartConfig = {
   },
 };
 
-export function EngagementChart({ data }: ChartProps) {
+export function EngagementChart({ data, isCompareMode }: ChartProps) {
   const chartData = useMemo(() => {
     const groupedData = data.reduce((acc, video) => {
-      if (!acc[video.thematicConsistency]) {
-        acc[video.thematicConsistency] = { theme: video.thematicConsistency, viewCount: 0, commentCount: 0 };
+      const key = isCompareMode ? video.channel.name : video.thematicConsistency;
+      if (!acc[key]) {
+        acc[key] = { group: key, viewCount: 0, commentCount: 0 };
       }
-      acc[video.thematicConsistency].viewCount += video.viewCount;
-      acc[video.thematicConsistency].commentCount += video.commentCount;
+      acc[key].viewCount += video.viewCount;
+      acc[key].commentCount += video.commentCount;
       return acc;
-    }, {} as Record<string, { theme: string; viewCount: number; commentCount: number }>);
+    }, {} as Record<string, { group: string; viewCount: number; commentCount: number }>);
 
     return Object.values(groupedData).sort((a,b) => b.viewCount - a.viewCount);
-  }, [data]);
+  }, [data, isCompareMode]);
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Engagement vs. Theme</CardTitle>
-        <CardDescription>Total views and comments for the last 10 videos, grouped by theme.</CardDescription>
+        <CardTitle>Engagement vs. {isCompareMode ? 'Channel' : 'Theme'}</CardTitle>
+        <CardDescription>Total views and comments for the last 10 videos, grouped by {isCompareMode ? 'channel' : 'theme'}.</CardDescription>
       </CardHeader>
       <CardContent>
         <ChartContainer config={chartConfig} className="min-h-[400px] w-full">
@@ -51,12 +53,13 @@ export function EngagementChart({ data }: ChartProps) {
           >
             <CartesianGrid horizontal={false} />
             <YAxis 
-              dataKey="theme" 
+              dataKey="group" 
               type="category" 
               tickLine={false} 
               axisLine={false} 
               tickMargin={10}
               className="text-xs"
+              width={100}
             />
             <XAxis type="number" hide />
             <Tooltip

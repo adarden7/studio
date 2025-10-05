@@ -16,8 +16,8 @@ const formSchema = z.object({
     .min(1, 'Please enter at least one channel ID.')
     .refine(value => {
       const ids = value.split('\n').filter(id => id.trim() !== '');
-      return ids.length >= 2 && ids.length <= 5;
-    }, 'Please enter between 2 and 5 channel IDs, each on a new line.'),
+      return ids.length >= 1 && ids.length <= 5;
+    }, 'Please enter between 1 and 5 channel IDs, each on a new line.'),
   apiKey: z.string().min(1, 'Please enter your YouTube API Key.'),
 });
 
@@ -70,7 +70,7 @@ export function ChannelForm({ onSave, isUpdating }: ChannelFormProps) {
         <CardHeader>
           <CardTitle>Set Up Your Dashboard</CardTitle>
           <CardDescription>
-            Enter 2 to 5 YouTube Channel IDs and your YouTube API Key to begin.
+            Enter 1 to 5 YouTube Channel IDs and your YouTube API Key to begin.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -98,7 +98,7 @@ export function ChannelForm({ onSave, isUpdating }: ChannelFormProps) {
                 name="channelIds"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>YouTube Channel IDs (2-5, one per line)</FormLabel>
+                    <FormLabel>YouTube Channel IDs (1-5, one per line)</FormLabel>
                     <FormControl>
                       <Textarea
                         placeholder="UC_x5XG1OV2P6uZZ5FSM9Ttw\nUC-9-kyJtAg2_qVp5P7e_c7A"
