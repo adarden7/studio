@@ -85,7 +85,7 @@ const InitialSetupForm = ({ onSave, isUpdating }: { onSave: (values: { channelId
                     <CardHeader>
                         <CardTitle>Worship Insights Setup</CardTitle>
                         <CardDescription>
-                            Enter your YouTube API key and the channel IDs or handles you want to analyze.
+                            Enter your YouTube API key and the channel IDs you want to analyze.
                         </CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-6">
@@ -101,16 +101,16 @@ const InitialSetupForm = ({ onSave, isUpdating }: { onSave: (values: { channelId
                             />
                         </div>
                          <div>
-                           <Label htmlFor="channelIds">Channel IDs or Handles</Label>
+                           <Label htmlFor="channelIds">Channel IDs</Label>
                             <Textarea
                                 id="channelIds"
-                                placeholder="Enter comma-separated YouTube channel IDs or handles, e.g., @ElevationChurch, UCEI_j_1G_R22v1g2M3t4w, @hillsong"
+                                placeholder="Enter comma-separated YouTube channel IDs, e.g., UCEI_j_1G_R22v1g2M3t4w, UC1..."
                                 value={channelIds}
                                 onChange={(e) => setChannelIds(e.target.value)}
                                 required
                                 rows={5}
                             />
-                            <p className="text-sm text-muted-foreground mt-2">You can use the channel's handle (e.g., @channel-name) or its ID.</p>
+                            <p className="text-sm text-muted-foreground mt-2">Find the channel ID in the channel's URL (it usually starts with 'UC').</p>
                         </div>
                     </CardContent>
                     <CardFooter className="flex justify-end">
@@ -498,5 +498,3 @@ export default function Home() {
     </div>
   );
 }
-
-    
