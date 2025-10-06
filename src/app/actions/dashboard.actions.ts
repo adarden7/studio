@@ -65,6 +65,29 @@ async function getChannelDetails(channelId: string, apiKey: string): Promise<Cha
   throw new Error(`Could not fetch details for channel ${channelId}`);
 }
 
+async function getChannelIdByHandle(handle: string, apiKey: string): Promise<string | null> {
+    try {
+        const handleQuery = handle.startsWith('@') ? handle.substring(1) : handle;
+        // The API supports searching by `forHandle` or `id`.
+        const response = await fetch(`${YOUTUBE_API_URL}/channels?part=id&forHandle=${handleQuery}&key=${apiKey}`);
+        const data = await response.json();
+        if (data.items && data.items.length > 0) {
+            return data.items[0].id;
+        }
+        // If not found by handle, it might be an ID already.
+        const idResponse = await fetch(`${YOUTUBE_API_URL}/channels?part=id&id=${handle}&key=${apiKey}`);
+        const idData = await idResponse.json();
+        if (idData.items && idData.items.length > 0) {
+            return idData.items[0].id;
+        }
+        return null;
+    } catch (error) {
+        console.error(`Error resolving channel handle/ID ${handle}:`, error);
+        return null;
+    }
+}
+
+
 async function getVideosDetails(videoIds: string[], apiKey: string): Promise<RawVideo[]> {
     if (videoIds.length === 0) return [];
     const videoResponse = await fetch(`${YOUTUBE_API_URL}/videos?part=snippet,statistics,contentDetails&id=${videoIds.join(',')}&key=${apiKey}`);
@@ -84,33 +107,43 @@ async function getVideosDetails(videoIds: string[], apiKey: string): Promise<Raw
     }));
 }
 
-export async function getVideosByChannelIds(channelIds: string[], apiKey: string): Promise<string[]> {
-  if (!apiKey) {
-    console.error('YouTube API key is not configured.');
-    return [];
-  }
-  if (!channelIds || channelIds.length === 0) {
-    return [];
-  }
+export async function getVideosByChannelIds(rawChannelIds: string[], apiKey: string): Promise<string[]> {
+    if (!apiKey) {
+        console.error('YouTube API key is not configured.');
+        return [];
+    }
+    if (!rawChannelIds || rawChannelIds.length === 0) {
+        return [];
+    }
 
-  const threeMonthsAgo = new Date();
-  threeMonthsAgo.setMonth(threeMonthsAgo.getMonth() - 3);
+    // Resolve all raw IDs/handles to their proper 'UC...' prefixed ID.
+    const resolvedIdPromises = rawChannelIds.map(id => getChannelIdByHandle(id, apiKey));
+    const resolvedIds = (await Promise.all(resolvedIdPromises)).filter(Boolean) as string[];
 
-  try {
-    const videoIdPromises = channelIds.map(async (channelId) => {
-      const response = await fetch(`${YOUTUBE_API_URL}/search?key=${apiKey}&channelId=${channelId}&part=snippet,id&order=date&maxResults=10&type=video&publishedAfter=${threeMonthsAgo.toISOString()}`);
-      const data = await response.json();
-      return data.items ? data.items.map((item: any) => item.id.videoId) : [];
-    });
+    if (resolvedIds.length === 0) {
+        console.warn("Could not resolve any of the provided channel IDs/handles.");
+        return [];
+    }
 
-    const videoIdArrays = await Promise.all(videoIdPromises);
-    const allVideoIds = videoIdArrays.flat();
-    return [...new Set(allVideoIds)];
-  } catch (error) {
-    console.error("Error fetching video IDs by channel:", error);
-    return [];
-  }
+    const threeMonthsAgo = new Date();
+    threeMonthsAgo.setMonth(threeMonthsAgo.getMonth() - 3);
+
+    try {
+        const videoIdPromises = resolvedIds.map(async (channelId) => {
+            const response = await fetch(`${YOUTUBE_API_URL}/search?key=${apiKey}&channelId=${channelId}&part=id&order=date&maxResults=10&type=video&publishedAfter=${threeMonthsAgo.toISOString()}`);
+            const data = await response.json();
+            return data.items ? data.items.map((item: any) => item.id.videoId) : [];
+        });
+
+        const videoIdArrays = await Promise.all(videoIdPromises);
+        const allVideoIds = videoIdArrays.flat();
+        return [...new Set(allVideoIds)];
+    } catch (error) {
+        console.error("Error fetching video IDs by channel:", error);
+        return [];
+    }
 }
+
 
 
 export async function getAnalysisData(videoIds: string[], apiKey: string): Promise<AnalyzedVideo[]> {
