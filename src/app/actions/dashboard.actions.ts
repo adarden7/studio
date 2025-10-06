@@ -68,18 +68,22 @@ async function getChannelDetails(channelId: string, apiKey: string): Promise<Cha
 async function getChannelIdByHandle(handle: string, apiKey: string): Promise<string | null> {
     try {
         const handleQuery = handle.startsWith('@') ? handle.substring(1) : handle;
-        // The API supports searching by `forHandle` or `id`.
-        const response = await fetch(`${YOUTUBE_API_URL}/channels?part=id&forHandle=${handleQuery}&key=${apiKey}`);
-        const data = await response.json();
-        if (data.items && data.items.length > 0) {
-            return data.items[0].id;
+        
+        // The API's `forHandle` parameter is the most reliable way to resolve a handle.
+        const handleResponse = await fetch(`${YOUTUBE_API_URL}/channels?part=id&forHandle=${handleQuery}&key=${apiKey}`);
+        const handleData = await handleResponse.json();
+        if (handleData.items && handleData.items.length > 0) {
+            return handleData.items[0].id;
         }
-        // If not found by handle, it might be an ID already.
-        const idResponse = await fetch(`${YOUTUBE_API_URL}/channels?part=id&id=${handle}&key=${apiKey}`);
+
+        // If not found by handle, it might be an ID already. This is a fallback.
+        // A direct ID lookup is more efficient than searching.
+        const idResponse = await fetch(`${YOUTUBE_API_URL}/channels?part=id&id=${handleQuery}&key=${apiKey}`);
         const idData = await idResponse.json();
         if (idData.items && idData.items.length > 0) {
             return idData.items[0].id;
         }
+        
         return null;
     } catch (error) {
         console.error(`Error resolving channel handle/ID ${handle}:`, error);
