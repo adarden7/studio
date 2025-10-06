@@ -11,8 +11,9 @@ import { Switch } from '@/components/ui/switch';
 import { Slider } from '@/components/ui/slider';
 import { SidebarTrigger } from '@/components/ui/sidebar';
 import { SongListWidget } from './song-list-widget';
+import { ServiceStructureWidget } from './service-structure-widget';
 
-type AnalysisView = 'all' | 'composition' | 'deep-dive' | 'engagement' | 'song-trends';
+type AnalysisView = 'all' | 'composition' | 'deep-dive' | 'engagement' | 'song-trends' | 'structure';
 
 type DashboardProps = {
   data: AnalyzedVideo[];
@@ -93,6 +94,7 @@ export function Dashboard({ data, onUpdateChannels, activeView }: DashboardProps
       {primaryChannelId && (
         <div className="grid grid-cols-1 gap-8">
           {(activeView === 'all' || activeView === 'composition') && <ServiceCompositionCharts data={filteredData} primaryChannelId={primaryChannelId} isCompareMode={isCompareMode} />}
+          {(activeView === 'all' || activeView === 'structure') && <ServiceStructureWidget data={filteredData} isCompareMode={isCompareMode} />}
           {(activeView === 'all' || activeView === 'deep-dive') && <ContentDeepDiveTable data={filteredData} />}
           {(activeView === 'all' || activeView === 'song-trends') && <SongListWidget data={filteredData} />}
           {(activeView === 'all' || activeView === 'engagement') && <EngagementChart data={filteredData} isCompareMode={isCompareMode} />}

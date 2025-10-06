@@ -3,6 +3,7 @@
 import type { AnalyzedVideo, RawVideo, Channel } from '@/lib/types';
 import { analyzeVideoContent } from '@/ai/flows/analyze-video-content';
 import { findChannelWebsite } from '@/ai/flows/find-channel-website';
+import { analyzeServiceSegments } from '@/ai/flows/analyze-service-segments';
 
 const YOUTUBE_API_URL = 'https://www.googleapis.com/youtube/v3';
 
@@ -92,7 +93,7 @@ async function getLatestVideosForChannel(channelId: string, apiKey: string, maxR
 }
 
 async function getVideosDetails(videoIds: string, apiKey: string): Promise<RawVideo[]> {
-    const videoResponse = await fetch(`${YOUTUBE_API_URL}/videos?part=snippet,statistics&id=${videoIds}&key=${apiKey}`);
+    const videoResponse = await fetch(`${YOUTUBE_API_URL}/videos?part=snippet,statistics,contentDetails&id=${videoIds}&key=${apiKey}`);
     const videoData = await videoResponse.json();
     
     return videoData.items?.map((item: any) => ({
@@ -102,6 +103,7 @@ async function getVideosDetails(videoIds: string, apiKey: string): Promise<RawVi
       uploadDate: item.snippet.publishedAt,
       viewCount: parseInt(item.statistics?.viewCount, 10) || 0,
       commentCount: parseInt(item.statistics?.commentCount, 10) || 0,
+      duration: item.contentDetails?.duration,
     })) || [];
 }
 
@@ -128,18 +130,21 @@ export async function getAnalysisData(channelIds: string[], apiKey: string): Pro
       }
 
       const analysisPromises = videos.map(video =>
-        analyzeVideoContent({ title: video.title, description: video.description })
-          .then(analysis => {
-            const uploadDate = new Date(video.uploadDate);
-            const daysSinceUpload = Math.floor((new Date().getTime() - uploadDate.getTime()) / (1000 * 3600 * 24));
-            
-            return {
-              ...video,
-              ...analysis,
-              channel,
-              daysSinceUpload,
-            };
-          })
+        Promise.all([
+          analyzeVideoContent({ title: video.title, description: video.description }),
+          analyzeServiceSegments({ videoDescription: video.description, videoDuration: video.duration || '' })
+        ]).then(([contentAnalysis, segmentAnalysis]) => {
+          const uploadDate = new Date(video.uploadDate);
+          const daysSinceUpload = Math.floor((new Date().getTime() - uploadDate.getTime()) / (1000 * 3600 * 24));
+          
+          return {
+            ...video,
+            ...contentAnalysis,
+            ...segmentAnalysis,
+            channel,
+            daysSinceUpload,
+          };
+        })
       );
       return Promise.all(analysisPromises);
     });

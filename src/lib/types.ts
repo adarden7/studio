@@ -12,6 +12,12 @@ export type RawVideo = {
   viewCount: number;
   commentCount: number;
   uploadDate: string; // ISO 8601 format
+  duration?: string; // ISO 8601 format
+};
+
+export type ServiceSegment = {
+  segmentName: string;
+  durationInMinutes: number;
 };
 
 export type AnalysisResult = {
@@ -19,6 +25,7 @@ export type AnalysisResult = {
   estimatedNumberOfSongs: number;
   songStyleClassification: 'Traditional' | 'Contemporary' | 'Hybrid';
   keySongHymnList: string[];
+  segments: ServiceSegment[];
 };
 
 export type AnalyzedVideo = RawVideo & AnalysisResult & {
