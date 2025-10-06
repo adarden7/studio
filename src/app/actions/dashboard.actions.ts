@@ -7,7 +7,6 @@ import { findChannelWebsite } from '@/ai/flows/find-channel-website';
 import { analyzeServiceSegments } from '@/ai/flows/analyze-service-segments';
 import { analyzeThematicCoherence } from '@/ai/flows/analyze-thematic-coherence';
 import { analyzeValueAlignment } from '@/ai/flows/analyze-value-alignment';
-import { parse } from 'tinyduration';
 
 const YOUTUBE_API_URL = 'https://www.googleapis.com/youtube/v3';
 
@@ -120,10 +119,13 @@ export async function getVideosForSelection(channelIds: string[], apiKey: string
 
 
 async function getVideosDetails(videoIds: string[], apiKey: string): Promise<RawVideo[]> {
+    if (videoIds.length === 0) return [];
     const videoResponse = await fetch(`${YOUTUBE_API_URL}/videos?part=snippet,statistics,contentDetails&id=${videoIds.join(',')}&key=${apiKey}`);
     const videoData = await videoResponse.json();
     
-    return videoData.items?.map((item: any) => ({
+    if (!videoData.items) return [];
+
+    return videoData.items.map((item: any) => ({
       id: item.id,
       title: item.snippet.title,
       description: item.snippet.description,
@@ -132,7 +134,7 @@ async function getVideosDetails(videoIds: string[], apiKey: string): Promise<Raw
       uploadDate: item.snippet.publishedAt,
       duration: item.contentDetails?.duration,
       channelId: item.snippet.channelId,
-    })) || [];
+    }));
 }
 
 
@@ -157,36 +159,39 @@ export async function getAnalysisData(videoIds: string[], apiKey: string): Promi
     const channelDetailsArray = await Promise.all(channelDetailsPromises);
     channelDetailsArray.forEach(ch => channelDetailsMap.set(ch.id, ch));
 
-    const analysisPromises = allVideos.map(video => {
+    const analysisPromises = allVideos.map(async (video) => {
       const channel = channelDetailsMap.get(video.channelId);
-      if (!channel) return Promise.resolve(null);
+      if (!channel) return null;
 
-      return Promise.all([
-        analyzeVideoContent({ title: video.title, description: video.description }),
-        analyzeServiceSegments({ videoDescription: video.description, videoDuration: video.duration || '' }),
-        analyzeValueAlignment({ videoDescription: video.description }),
-      ]).then(([contentAnalysis, segmentAnalysis, valueAlignment]) =>
-        analyzeThematicCoherence({ sermonTheme: contentAnalysis.thematicConsistency, songList: contentAnalysis.keySongHymnList })
-        .then(coherenceAnalysis => {
-          const uploadDate = new Date(video.uploadDate);
-          const daysSinceUpload = Math.floor((new Date().getTime() - uploadDate.getTime()) / (1000 * 3600 * 24));
-          
-          return {
-            ...video,
-            ...contentAnalysis,
-            ...segmentAnalysis,
-            ...valueAlignment,
-            ...coherenceAnalysis,
-            channel,
-            daysSinceUpload,
-          };
-        })
-      )
+      try {
+        const [contentAnalysis, segmentAnalysis, valueAlignment] = await Promise.all([
+          analyzeVideoContent({ title: video.title, description: video.description }),
+          analyzeServiceSegments({ videoDescription: video.description, videoDuration: video.duration || '' }),
+          analyzeValueAlignment({ videoDescription: video.description }),
+        ]);
+        
+        const coherenceAnalysis = await analyzeThematicCoherence({ sermonTheme: contentAnalysis.thematicConsistency, songList: contentAnalysis.keySongHymnList });
+        
+        const uploadDate = new Date(video.uploadDate);
+        const daysSinceUpload = Math.floor((new Date().getTime() - uploadDate.getTime()) / (1000 * 3600 * 24));
+        
+        return {
+          ...video,
+          ...contentAnalysis,
+          ...segmentAnalysis,
+          ...valueAlignment,
+          ...coherenceAnalysis,
+          channel,
+          daysSinceUpload,
+        };
+      } catch (aiError) {
+        console.error(`AI analysis failed for video ${video.id}:`, aiError);
+        return null; // Skip this video if AI analysis fails
+      }
     });
     
     const results = await Promise.all(analysisPromises);
     return results.filter(Boolean) as AnalyzedVideo[];
-
   } catch (error) {
     console.error("Error fetching or analyzing YouTube data:", error);
     return [];

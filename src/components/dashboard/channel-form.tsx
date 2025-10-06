@@ -11,7 +11,6 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, FormDes
 import { Loader2, X, Search, ArrowRight } from 'lucide-react';
 import { useEffect, useState, useCallback, useMemo } from 'react';
 import { searchForChannels, getVideosForSelection } from '@/app/actions/dashboard.actions';
-import { useDebounce } from '@/hooks/use-debounce';
 import type { Channel, SelectableVideo, VideoFilters } from '@/lib/types';
 import { ChannelSearchResults } from './channel-search-results';
 import Image from 'next/image';
@@ -102,13 +101,14 @@ export function ChannelForm({ onSave, isUpdating, hasExistingData }: ChannelForm
   
   const videosByChannel = useMemo(() => {
     return selectableVideos.reduce((acc, video) => {
-      if (!acc[video.channel.id]) {
-        acc[video.channel.id] = {
+      const channelId = video.channel.id;
+      if (!acc[channelId]) {
+        acc[channelId] = {
           channel: video.channel,
           videos: [],
         };
       }
-      acc[video.channel.id].videos.push(video);
+      acc[channelId].videos.push(video);
       return acc;
     }, {} as Record<string, { channel: Channel, videos: SelectableVideo[] }>);
   }, [selectableVideos]);
@@ -129,10 +129,7 @@ export function ChannelForm({ onSave, isUpdating, hasExistingData }: ChannelForm
   
   const handleSelectAllVisible = () => {
     const visibleIds = selectableVideos.map(v => v.id);
-    setSelectedVideoIds(currentIds => {
-      const newIds = new Set([...currentIds, ...visibleIds]);
-      return Array.from(newIds);
-    });
+    setSelectedVideoIds(Array.from(new Set([...selectedVideoIds, ...visibleIds])));
   };
 
   const handleSelectNone = () => {
