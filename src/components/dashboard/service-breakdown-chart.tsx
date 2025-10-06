@@ -1,8 +1,8 @@
 'use client';
 
 import { useMemo } from 'react';
-import { ComposedChart, Bar, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
-import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart';
+import { ComposedChart, Bar, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import { ChartContainer } from '@/components/ui/chart';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import type { AnalyzedVideo } from '@/lib/types';
 import { format } from 'date-fns';
@@ -179,7 +179,6 @@ export function ServiceBreakdownChart({ channelName, data, allServicesData }: { 
                     stackId="a" 
                     fill={chartConfig[name].color}
                     name={name}
-                    radius={[4, 4, 0, 0]}
                 />
             ))}
             <Line 
