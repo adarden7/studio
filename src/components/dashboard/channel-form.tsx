@@ -38,7 +38,7 @@ export function ChannelForm({ onSave, isUpdating, hasExistingData }: ChannelForm
   const [isSearching, setIsSearching] = useState(false);
   const [selectableVideos, setSelectableVideos] = useState<SelectableVideo[]>([]);
   const [selectedVideoIds, setSelectedVideoIds] = useState<string[]>([]);
-  const [videoFilters, setVideoFilters] = useState<VideoFilters>({ eventType: 'completed', videoDuration: 'any' });
+  const [videoFilters, setVideoFilters] = useState<VideoFilters>({ eventType: 'completed' });
   
   const debouncedSearchQuery = useDebounce(searchQuery, 300);
 
@@ -249,20 +249,6 @@ export function ChannelForm({ onSave, isUpdating, hasExistingData }: ChannelForm
                                 <SelectItem value="live">Live Now</SelectItem>
                                 <SelectItem value="upcoming">Upcoming</SelectItem>
                                 <SelectItem value="any">Any</SelectItem>
-                            </SelectContent>
-                        </Select>
-                    </FormItem>
-                    <FormItem>
-                        <FormLabel>Duration</FormLabel>
-                        <Select value={videoFilters.videoDuration} onValueChange={(value) => setVideoFilters(f => ({ ...f, videoDuration: value as VideoFilters['videoDuration']}))}>
-                            <SelectTrigger>
-                                <SelectValue placeholder="Select duration" />
-                            </SelectTrigger>
-                            <SelectContent>
-                                <SelectItem value="any">Any</SelectItem>
-                                <SelectItem value="short">Short (&lt; 4 min)</SelectItem>
-                                <SelectItem value="medium">Medium (4-20 min)</SelectItem>
-                                <SelectItem value="long">Long (&gt; 20 min)</SelectItem>
                             </SelectContent>
                         </Select>
                     </FormItem>

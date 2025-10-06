@@ -96,10 +96,7 @@ export async function getVideosForSelection(channelIds: string[], apiKey: string
     if (filters.eventType && filters.eventType !== 'any') {
       url += `&eventType=${filters.eventType}`;
     }
-    if (filters.videoDuration && filters.videoDuration !== 'any') {
-      url += `&videoDuration=${filters.videoDuration}`;
-    }
-
+   
     const searchResponse = await fetch(url);
     const searchData = await searchResponse.json();
 
@@ -130,9 +127,9 @@ async function getVideosDetails(videoIds: string[], apiKey: string): Promise<Raw
       id: item.id,
       title: item.snippet.title,
       description: item.snippet.description,
-      uploadDate: item.snippet.publishedAt,
       viewCount: parseInt(item.statistics?.viewCount, 10) || 0,
       commentCount: parseInt(item.statistics?.commentCount, 10) || 0,
+      uploadDate: item.snippet.publishedAt,
       duration: item.contentDetails?.duration,
       channelId: item.snippet.channelId,
     })) || [];

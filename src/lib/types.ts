@@ -46,6 +46,5 @@ export type AnalyzedVideo = RawVideo & AnalysisResult & {
 
 export type VideoFilters = {
   eventType: 'any' | 'completed' | 'live' | 'upcoming';
-  videoDuration: 'any' | 'long' | 'medium' | 'short';
 }
     
