@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useMemo } from 'react';
@@ -29,12 +28,12 @@ const VarianceBadge = ({ value }: { value: number }) => {
   const roundedValue = Math.round(value);
   const isPositive = roundedValue > 0;
   
-  if (roundedValue === 0) return <span className="font-mono">0m</span>;
+  if (roundedValue === 0) return <span className="font-mono text-xs">0m</span>;
 
   return (
       <span
           className={cn(
-              "font-mono",
+              "font-mono text-xs",
               isPositive ? "text-destructive" : "text-green-500"
           )}
       >
@@ -50,7 +49,7 @@ const CustomTooltip = ({ active, payload, label }: any) => {
         let totalDuration = 0;
         
         payload.forEach((p: any) => {
-            if (p.dataKey && !p.dataKey.includes('_leader') && !p.dataKey.includes('_variance') && !p.dataKey.includes('totalDuration') && !seenSegments.has(p.dataKey) && p.value > 0) {
+            if (p.dataKey && !p.dataKey.includes('_leader') && !p.dataKey.includes('_variance') && p.dataKey !== 'totalDuration' && !seenSegments.has(p.dataKey) && p.value > 0) {
                 segments.push({
                     name: p.name,
                     value: p.value,
@@ -72,10 +71,10 @@ const CustomTooltip = ({ active, payload, label }: any) => {
               <p className="text-sm font-bold">{Math.round(totalDuration)} min</p>
             </div>
             <div className="space-y-2">
-                {segments.map((seg, index) => (
+                {segments.sort((a,b) => b.value - a.value).map((seg, index) => (
                     <div key={index} className="flex justify-between items-center text-sm">
                         <div className="flex items-center gap-2">
-                            <span style={{ backgroundColor: seg.color }} className="w-3 h-3 rounded-sm"></span>
+                            <span style={{ backgroundColor: seg.color }} className="w-3 h-3 rounded-sm shrink-0"></span>
                             <div>
                                 <p className="font-semibold">{seg.name}</p>
                                 <p className="text-xs text-muted-foreground">{seg.leader}</p>
@@ -83,7 +82,7 @@ const CustomTooltip = ({ active, payload, label }: any) => {
                         </div>
                         <div className="text-right">
                            <p>{Math.round(seg.value)} min</p>
-                           <p className="text-xs"><VarianceBadge value={seg.variance} /></p>
+                           <VarianceBadge value={seg.variance} />
                         </div>
                     </div>
                 ))}
@@ -136,7 +135,7 @@ export function ServiceBreakdownChart({ channelName, data, allServicesData }: { 
           const segment = video.segments?.find(s => s.segmentName === name);
           if (segment) {
               point[name] = segment.durationInMinutes;
-              point[`${name}_leader`] = segment.leader;
+              point[`${name}_leader`] = segment.leader || 'N/A';
               point[`${name}_variance`] = segment.durationInMinutes - (segmentAverages[name] || 0);
           } else {
               point[name] = 0;
@@ -154,7 +153,7 @@ export function ServiceBreakdownChart({ channelName, data, allServicesData }: { 
     <Card>
       <CardHeader>
         <CardTitle>{channelName} - Service Structure Breakdown</CardTitle>
-        <CardDescription>Weekly service composition with total duration line. Hover over bars for segment details.</CardDescription>
+        <CardDescription>Weekly service composition with total duration line. Hover over bars for a detailed breakdown.</CardDescription>
       </CardHeader>
       <CardContent>
         <ChartContainer config={chartConfig} className="min-h-[300px] w-full">
@@ -173,7 +172,6 @@ export function ServiceBreakdownChart({ channelName, data, allServicesData }: { 
                 unit="m"
             />
             <Tooltip content={<CustomTooltip />} cursor={{ fill: 'hsl(var(--muted))' }} />
-            <Legend />
             {allSegmentNames.map(name => (
                 <Bar 
                     key={name} 
@@ -189,7 +187,7 @@ export function ServiceBreakdownChart({ channelName, data, allServicesData }: { 
                 type="monotone" 
                 stroke="var(--color-totalDuration)" 
                 strokeWidth={2} 
-                dot={false}
+                dot={{ r: 4, fill: "var(--color-totalDuration)"}}
                 name="Total Duration"
             />
           </ComposedChart>
