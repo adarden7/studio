@@ -1,4 +1,3 @@
-
 'use client';
 
 import type { AnalyzedVideo } from '@/lib/types';
@@ -47,8 +46,10 @@ export function Dashboard({ data, activeView }: DashboardProps) {
     const isSingle = uniqueChannelIds.length === 1;
     setIsSingleChannel(isSingle);
     
-    // Set compare mode based on number of channels
-    setIsCompareMode(!isSingle);
+    // If it's a single channel, force compare mode off.
+    if (isSingle) {
+      setIsCompareMode(false);
+    }
 
     // Set a primary channel if one isn't set or the old one is gone
     if (isSingle) {
