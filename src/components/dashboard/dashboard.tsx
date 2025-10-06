@@ -14,7 +14,7 @@ import { SidebarTrigger } from '@/components/ui/sidebar';
 import { SongListWidget } from './song-list-widget';
 import { ServiceStructureTable } from './service-structure-table';
 import { FmwScorecardWidget } from './fmw-scorecard-widget';
-import { SegmentTrendChart } from './segment-trend-chart';
+import { ServiceBreakdownChart } from './service-breakdown-chart';
 import { Loader2, RefreshCw } from 'lucide-react';
 
 type AnalysisView = 'all' | 'composition' | 'deep-dive' | 'engagement' | 'song-trends' | 'structure' | 'scorecard' | 'trends';
@@ -30,7 +30,18 @@ export function Dashboard({ data, activeView }: DashboardProps) {
   const [numberOfServices, setNumberOfServices] = useState(5);
   const [isSingleChannel, setIsSingleChannel] = useState(false);
 
-  const uniqueChannelIds = useMemo(() => [...new Set(data.map(video => video.channel.id))], [data]);
+  const uniqueChannels = useMemo(() => {
+    const seen = new Set<string>();
+    return data.reduce((acc, video) => {
+      if (!seen.has(video.channel.id)) {
+        seen.add(video.channel.id);
+        acc.push(video.channel);
+      }
+      return acc;
+    }, [] as { id: string; name: string; avatarUrl: string }[]).sort((a,b) => a.name.localeCompare(b.name));
+  }, [data]);
+  
+  const uniqueChannelIds = useMemo(() => uniqueChannels.map(c => c.id), [uniqueChannels]);
 
   useEffect(() => {
     const isSingle = uniqueChannelIds.length === 1;
@@ -63,6 +74,15 @@ export function Dashboard({ data, activeView }: DashboardProps) {
     return services.sort((a,b) => new Date(b.uploadDate).getTime() - new Date(a.uploadDate).getTime()).slice(0, numberOfServices * uniqueChannelIds.length);
   }, [data, isSingleChannel, isCompareMode, primaryChannelId, numberOfServices, uniqueChannelIds.length]);
 
+  // Data for multi-chart display
+  const channelData = useMemo(() => {
+    return uniqueChannels.map(channel => ({
+      ...channel,
+      videos: filteredData
+        .filter(video => video.channel.id === channel.id)
+        .sort((a, b) => new Date(a.uploadDate).getTime() - new Date(b.uploadDate).getTime()),
+    })).filter(c => c.videos.length > 0);
+  }, [filteredData, uniqueChannels]);
 
   return (
     <div className="space-y-8 animate-in fade-in-50 duration-500">
@@ -97,7 +117,14 @@ export function Dashboard({ data, activeView }: DashboardProps) {
           {(activeView === 'all' || activeView === 'composition') && primaryChannelId && <ServiceCompositionCharts data={filteredData} primaryChannelId={primaryChannelId} isCompareMode={isCompareMode} />}
           {(activeView === 'all' || activeView === 'structure') && <ServiceStructureTable data={filteredData} />}
           {(activeView === 'all' || activeView === 'deep-dive') && <ContentDeepDiveTable data={filteredData} />}
-          {(activeView === 'all' || activeView === 'trends') && <SegmentTrendChart data={filteredData} />}
+          {(activeView === 'all' || activeView === 'trends') && channelData.map(channel => (
+            <ServiceBreakdownChart 
+              key={channel.id}
+              channelName={channel.name}
+              data={channel.videos}
+              allServicesData={data} // Pass all data for calculating global averages
+            />
+          ))}
           {(activeView === 'all' || activeView === 'song-trends') && <SongListWidget data={filteredData} />}
           {(activeView === 'all' || activeView === 'engagement') && <EngagementChart data={filteredData} isCompareMode={isCompareMode} />}
         </div>
@@ -105,5 +132,3 @@ export function Dashboard({ data, activeView }: DashboardProps) {
     </div>
   );
 }
-
-    
