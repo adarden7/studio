@@ -1,4 +1,4 @@
-import type { AnalyzedVideo, Channel } from './types';
+import type { AnalyzedVideo, Channel, Song } from './types';
 import { PlaceHolderImages } from './placeholder-images';
 
 const channelDetails: Record<string, Channel> = {
@@ -9,12 +9,30 @@ const channelDetails: Record<string, Channel> = {
 
 const themes = ['Faith', 'Grace', 'Redemption', 'Community', 'Hope', 'Worship', 'Purpose'];
 const styles: ('Traditional' | 'Contemporary' | 'Hybrid')[] = ['Contemporary', 'Contemporary', 'Hybrid', 'Contemporary'];
-const songs = [
-  ['O Come to the Altar', 'Jireh', 'Graves Into Gardens'],
-  ['The Blessing', 'Way Maker', 'See a Victory'],
-  ['What a Beautiful Name', 'Who You Say I Am', 'Oceans (Where Feet May Fail)'],
-  ['Goodness of God', 'King of Kings', 'Raise a Hallelujah'],
+
+const songPool: Song[] = [
+    { title: 'O Come to the Altar', genre: 'Contemporary', bpm: 72, theologicalConsistency: 'High', keyThemes: ['Invitation', 'Redemption', 'Grace'] },
+    { title: 'Jireh', genre: 'Contemporary', bpm: 138, theologicalConsistency: 'High', keyThemes: ['Provider', 'Faith', 'Trust'] },
+    { title: 'Graves Into Gardens', genre: 'Contemporary', bpm: 144, theologicalConsistency: 'High', keyThemes: ['Transformation', 'Victory', 'Power'] },
+    { title: 'The Blessing', genre: 'Contemporary', bpm: 70, theologicalConsistency: 'High', keyThemes: ['Blessing', 'Favor', 'Presence'] },
+    { title: 'Way Maker', genre: 'Gospel', bpm: 136, theologicalConsistency: 'High', keyThemes: ['Miracles', 'Promise Keeper', 'Light'] },
+    { title: 'See a Victory', genre: 'Contemporary', bpm: 148, theologicalConsistency: 'High', keyThemes: ['Victory', 'Warfare', 'Faith'] },
+    { title: 'What a Beautiful Name', genre: 'Contemporary', bpm: 68, theologicalConsistency: 'High', keyThemes: ['Name of Jesus', 'Power', 'Majesty'] },
+    { title: 'Who You Say I Am', genre: 'Contemporary', bpm: 86, theologicalConsistency: 'High', keyThemes: ['Identity in Christ', 'Freedom', 'Child of God'] },
+    { title: 'Oceans (Where Feet May Fail)', genre: 'Contemporary', bpm: 62, theologicalConsistency: 'High', keyThemes: ['Trust', 'Faith', 'Calling'] },
+    { title: 'Goodness of God', genre: 'Contemporary', bpm: 63, theologicalConsistency: 'High', keyThemes: ['Faithfulness', 'Goodness', 'Mercy'] },
+    { title: 'King of Kings', genre: 'Contemporary', bpm: 74, theologicalConsistency: 'High', keyThemes: ['Praise', 'Majesty', 'Salvation Story'] },
+    { title: 'Raise a Hallelujah', genre: 'Gospel', bpm: 82, theologicalConsistency: 'High', keyThemes: ['Praise as a Weapon', 'Breakthrough', 'Victory'] },
+    { title: 'Amazing Grace', genre: 'Hymn', bpm: 60, theologicalConsistency: 'High', keyThemes: ['Grace', 'Redemption', 'Testimony'] },
+    { title: 'How Great Thou Art', genre: 'Hymn', bpm: 65, theologicalConsistency: 'High', keyThemes: ['Awe', 'Majesty of God', 'Creation'] },
 ];
+
+// Helper to get a random subset of songs
+const getSongSet = (): Song[] => {
+    const shuffled = [...songPool].sort(() => 0.5 - Math.random());
+    return shuffled.slice(0, Math.floor(Math.random() * 2) + 3); // Return 3 or 4 songs
+}
+
 
 function generateRandomData(channelKey: 'UC1' | 'UC2' | 'UC3', videoCount: number): AnalyzedVideo[] {
   const channel = channelDetails[channelKey];
@@ -25,20 +43,31 @@ function generateRandomData(channelKey: 'UC1' | 'UC2' | 'UC3', videoCount: numbe
     uploadDate.setDate(uploadDate.getDate() - (i * 7 + Math.floor(Math.random() * 5)));
     const daysSinceUpload = Math.floor((new Date().getTime() - uploadDate.getTime()) / (1000 * 3600 * 24));
     const theme = themes[Math.floor(Math.random() * themes.length)];
+    const songSet = getSongSet();
 
     videos.push({
       id: `${channel.id}-v${i + 1}`,
       title: `${theme} | ${channel.name} Worship Service`,
-      description: `Join us for a powerful time of worship and a message about ${theme}. Songs include ${songs[i % songs.length].join(', ')}.`,
+      description: `Join us for a powerful time of worship and a message about ${theme}. Songs include ${songSet.map(s => s.title).join(', ')}.`,
       viewCount: Math.floor(Math.random() * 100000) + 5000,
       commentCount: Math.floor(Math.random() * 1000) + 50,
       uploadDate: uploadDate.toISOString(),
       daysSinceUpload,
       channel,
       thematicConsistency: theme,
-      estimatedNumberOfSongs: Math.floor(Math.random() * 3) + 3,
+      estimatedNumberOfSongs: songSet.length,
       songStyleClassification: styles[Math.floor(Math.random() * styles.length)],
-      keySongHymnList: songs[i % songs.length],
+      keySongHymnList: songSet,
+      segments: [
+          { segmentName: 'Opening Worship', durationInMinutes: 15 + Math.floor(Math.random() * 5) - 2 },
+          { segmentName: 'Announcements', durationInMinutes: 5 + Math.floor(Math.random() * 3) - 1 },
+          { segmentName: 'Sermon', durationInMinutes: 40 + Math.floor(Math.random() * 10) - 5 },
+          { segmentName: 'Closing Worship', durationInMinutes: 10 + Math.floor(Math.random() * 5) - 2 },
+      ],
+      coherenceScore: 70 + Math.floor(Math.random() * 30),
+      alignmentRating: ['Low', 'Medium', 'High'][Math.floor(Math.random() * 3)] as 'Low' | 'Medium' | 'High',
+      supportingEvidence: 'Analysis based on mock data patterns.',
+      duration: 'PT1H30M',
     });
   }
   return videos;

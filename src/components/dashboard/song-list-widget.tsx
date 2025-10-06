@@ -1,12 +1,16 @@
 'use client';
 
 import { useMemo } from 'react';
-import type { AnalyzedVideo } from '@/lib/types';
+import type { AnalyzedVideo, Song } from '@/lib/types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { getWeek, startOfWeek, format } from 'date-fns';
 import Image from 'next/image';
-import { Music2 } from 'lucide-react';
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
+import { ChartContainer, ChartTooltipContent } from '@/components/ui/chart';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Badge } from '@/components/ui/badge';
+
 
 type WeeklySongs = {
   [week: string]: {
@@ -15,9 +19,16 @@ type WeeklySongs = {
       channelName: string;
       channelAvatar: string;
       videoTitle: string;
-      songs: string[];
+      songs: Song[];
     }[];
   };
+};
+
+const intensityChartConfig = {
+  bpm: {
+    label: 'BPM',
+    color: 'hsl(var(--chart-1))',
+  },
 };
 
 export function SongListWidget({ data }: { data: AnalyzedVideo[] }) {
@@ -52,8 +63,8 @@ export function SongListWidget({ data }: { data: AnalyzedVideo[] }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Weekly Song Lists</CardTitle>
-        <CardDescription>A breakdown of songs used in services each week.</CardDescription>
+        <CardTitle>Weekly Song Analysis</CardTitle>
+        <CardDescription>A detailed breakdown of songs used in services each week, including an intensity curve.</CardDescription>
       </CardHeader>
       <CardContent>
         {sortedWeeks.length > 0 ? (
@@ -62,10 +73,10 @@ export function SongListWidget({ data }: { data: AnalyzedVideo[] }) {
               <AccordionItem value={weekKey} key={weekKey}>
                 <AccordionTrigger className="font-semibold text-lg">{weeklySongs[weekKey].weekLabel}</AccordionTrigger>
                 <AccordionContent>
-                  <div className="space-y-4">
+                  <div className="space-y-6">
                     {weeklySongs[weekKey].services.map((service, index) => (
                       <div key={index} className="p-4 rounded-lg border">
-                        <div className="flex items-center gap-3 mb-3">
+                        <div className="flex items-center gap-3 mb-4">
                           <Image
                             src={service.channelAvatar}
                             alt={`${service.channelName} avatar`}
@@ -78,14 +89,56 @@ export function SongListWidget({ data }: { data: AnalyzedVideo[] }) {
                             <p className="text-sm text-muted-foreground">{service.videoTitle}</p>
                           </div>
                         </div>
-                        <ul className="space-y-2">
-                          {service.songs.map((song, songIndex) => (
-                            <li key={songIndex} className="flex items-center gap-2 text-sm">
-                              <Music2 className="h-4 w-4 text-primary" />
-                              <span>{song}</span>
-                            </li>
-                          ))}
-                        </ul>
+                        
+                        <div className="space-y-6">
+                            <div>
+                                <h4 className="font-medium mb-2">Song Set Details</h4>
+                                <div className="rounded-md border">
+                                    <Table>
+                                        <TableHeader>
+                                            <TableRow>
+                                                <TableHead>Song Title</TableHead>
+                                                <TableHead>Genre</TableHead>
+                                                <TableHead>BPM</TableHead>
+                                                <TableHead>Key Themes</TableHead>
+                                            </TableRow>
+                                        </TableHeader>
+                                        <TableBody>
+                                        {service.songs.map((song, songIndex) => (
+                                            <TableRow key={songIndex}>
+                                                <TableCell className="font-medium">{song.title}</TableCell>
+                                                <TableCell>{song.genre}</TableCell>
+                                                <TableCell>{song.bpm}</TableCell>
+                                                <TableCell>
+                                                    <div className="flex flex-wrap gap-1">
+                                                        {song.keyThemes.map(theme => <Badge key={theme} variant="secondary">{theme}</Badge>)}
+                                                    </div>
+                                                </TableCell>
+                                            </TableRow>
+                                        ))}
+                                        </TableBody>
+                                    </Table>
+                                </div>
+                            </div>
+                            
+                            {service.songs.length > 1 && (
+                                <div>
+                                    <h4 className="font-medium mb-2">Worship Intensity Curve</h4>
+                                    <ChartContainer config={intensityChartConfig} className="h-[200px] w-full">
+                                        <LineChart
+                                            data={service.songs.map((s, i) => ({ name: `Song ${i+1}`, bpm: s.bpm }))}
+                                            margin={{ top: 5, right: 20, left: -10, bottom: 5 }}
+                                        >
+                                            <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                                            <XAxis dataKey="name" stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} />
+                                            <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} domain={['dataMin - 10', 'dataMax + 10']} />
+                                            <Tooltip content={<ChartTooltipContent indicator="dot" />} />
+                                            <Line type="monotone" dataKey="bpm" stroke="hsl(var(--primary))" strokeWidth={2} />
+                                        </LineChart>
+                                    </ChartContainer>
+                                </div>
+                            )}
+                        </div>
                       </div>
                     ))}
                   </div>

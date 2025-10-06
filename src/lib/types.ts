@@ -29,11 +29,19 @@ export type ServiceSegment = {
   durationInMinutes: number;
 };
 
+export type Song = {
+  title: string;
+  genre: 'Hymn' | 'Contemporary' | 'Gospel';
+  bpm: number;
+  theologicalConsistency: 'High' | 'Medium' | 'Low';
+  keyThemes: string[];
+};
+
 export type AnalysisResult = {
   thematicConsistency: string;
   estimatedNumberOfSongs: number;
   songStyleClassification: 'Traditional' | 'Contemporary' | 'Hybrid';
-  keySongHymnList: string[];
+  keySongHymnList: Song[];
   segments: ServiceSegment[];
   coherenceScore: number;
   alignmentRating: 'Low' | 'Medium' | 'High';
