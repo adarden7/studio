@@ -1,3 +1,4 @@
+
 'use server';
 
 import type { AnalyzedVideo, RawVideo, Channel, SelectableVideo, VideoFilters } from '@/lib/types';
@@ -6,6 +7,7 @@ import { findChannelWebsite } from '@/ai/flows/find-channel-website';
 import { analyzeServiceSegments } from '@/ai/flows/analyze-service-segments';
 import { analyzeThematicCoherence } from '@/ai/flows/analyze-thematic-coherence';
 import { analyzeValueAlignment } from '@/ai/flows/analyze-value-alignment';
+import { parse } from 'tinyduration';
 
 const YOUTUBE_API_URL = 'https://www.googleapis.com/youtube/v3';
 
@@ -95,7 +97,8 @@ export async function getVideosForSelection(channelIds: string[], apiKey: string
       url += `&eventType=${filters.eventType}`;
     }
     if (filters.videoDuration && filters.videoDuration !== 'any') {
-      url += `&videoDuration=${filters.videoDuration}`;
+      const durationFilter = filters.videoDuration === 'veryLong' ? 'long' : filters.videoDuration;
+      url += `&videoDuration=${durationFilter}`;
     }
 
     const searchResponse = await fetch(url);
@@ -103,9 +106,36 @@ export async function getVideosForSelection(channelIds: string[], apiKey: string
 
     if (!searchData.items) return [];
 
+    const videoIds = searchData.items.map((item:any) => item.id.videoId).join(',');
+    if (!videoIds) return [];
+
+    const detailsResponse = await fetch(`${YOUTUBE_API_URL}/videos?part=contentDetails&id=${videoIds}&key=${apiKey}`);
+    const detailsData = await detailsResponse.json();
+
+    let finalItems = searchData.items;
+
+    if (filters.videoDuration === 'veryLong') {
+      const longVideoIds = new Set();
+      detailsData.items?.forEach((item: any) => {
+          if (item.contentDetails?.duration) {
+            try {
+                const durationObj = parse(item.contentDetails.duration);
+                const totalSeconds = (durationObj.hours || 0) * 3600 + (durationObj.minutes || 0) * 60 + (durationObj.seconds || 0);
+                if (totalSeconds > 3600) {
+                    longVideoIds.add(item.id);
+                }
+            } catch (e) {
+                console.warn(`Could not parse duration ${item.contentDetails.duration}`);
+            }
+          }
+      });
+      finalItems = searchData.items.filter((item: any) => longVideoIds.has(item.id.videoId));
+    }
+
+
     const channel = await getChannelDetails(channelId, apiKey);
 
-    return searchData.items.map((item: any) => ({
+    return finalItems.map((item: any) => ({
       id: item.id.videoId,
       title: item.snippet.title,
       uploadDate: item.snippet.publishedAt,
@@ -193,3 +223,5 @@ export async function getAnalysisData(videoIds: string[], apiKey: string): Promi
     return [];
   }
 }
+
+    

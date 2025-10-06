@@ -75,9 +75,6 @@ export default function Home() {
       }
 
       if (ids && ids.length > 0 && savedApiKey) {
-        // We need to re-fetch channel IDs for the filter UI.
-        // This is a bit inefficient. A better approach might be to save channel info too.
-        // For now, let's just fetch the data and then derive the channels.
         handleFetchData(ids, savedApiKey, true);
       } else {
         setIsLoading(false);

@@ -14,10 +14,8 @@ import { searchForChannels, getVideosForSelection } from '@/app/actions/dashboar
 import { useDebounce } from '@/hooks/use-debounce';
 import type { Channel, SelectableVideo, VideoFilters } from '@/lib/types';
 import { ChannelSearchResults } from './channel-search-results';
-import { MultiSelectCalendar } from './multi-select-calendar';
 import Image from 'next/image';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { startOfMonth, subMonths } from 'date-fns';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Checkbox } from '@/components/ui/checkbox';
 
@@ -39,10 +37,8 @@ export function ChannelForm({ onSave, isUpdating, hasExistingData }: ChannelForm
   const [searchResults, setSearchResults] = useState<Channel[]>([]);
   const [isSearching, setIsSearching] = useState(false);
   const [selectableVideos, setSelectableVideos] = useState<SelectableVideo[]>([]);
-  const [selectedDates, setSelectedDates] = useState<Date[]>([]);
   const [selectedVideoIds, setSelectedVideoIds] = useState<string[]>([]);
   const [videoFilters, setVideoFilters] = useState<VideoFilters>({ eventType: 'completed', videoDuration: 'any' });
-  const [numberOfMonths, setNumberOfMonths] = useState(3);
   
   const debouncedSearchQuery = useDebounce(searchQuery, 300);
 
@@ -93,11 +89,6 @@ export function ChannelForm({ onSave, isUpdating, hasExistingData }: ChannelForm
     
     // Auto-select all fetched videos initially
     setSelectedVideoIds(videos.map(v => v.id));
-    
-    // Auto-select all dates where there are videos
-    const allVideoDates = videos.map(v => new Date(new Date(v.uploadDate).toDateString()));
-    const uniqueDates = Array.from(new Set(allVideoDates.map(d => d.getTime()))).map(t => new Date(t));
-    setSelectedDates(uniqueDates);
 
     setSetupStep('videos');
     setIsSearching(false);
@@ -109,23 +100,18 @@ export function ChannelForm({ onSave, isUpdating, hasExistingData }: ChannelForm
     }
   }, [videoFilters, setupStep, selectedChannels, handleProceedToVideos]);
   
-  const availableVideoDates = useMemo(() => {
-      return selectableVideos.map(v => new Date(new Date(v.uploadDate).toDateString()));
+  const videosByChannel = useMemo(() => {
+    return selectableVideos.reduce((acc, video) => {
+      if (!acc[video.channel.id]) {
+        acc[video.channel.id] = {
+          channel: video.channel,
+          videos: [],
+        };
+      }
+      acc[video.channel.id].videos.push(video);
+      return acc;
+    }, {} as Record<string, { channel: Channel, videos: SelectableVideo[] }>);
   }, [selectableVideos]);
-
-  const videosOnSelectedDates = useMemo(() => {
-    const selectedDateStrs = new Set(selectedDates.map(d => d.toDateString()));
-    return selectableVideos
-      .filter(v => selectedDateStrs.has(new Date(v.uploadDate).toDateString()))
-      .sort((a,b) => new Date(b.uploadDate).getTime() - new Date(a.uploadDate).getTime());
-  }, [selectableVideos, selectedDates]);
-  
-  // When selected dates change, we should reflect this in the selected video IDs
-  useEffect(() => {
-    const visibleVideoIds = new Set(videosOnSelectedDates.map(v => v.id));
-    setSelectedVideoIds(prev => prev.filter(id => visibleVideoIds.has(id)));
-  }, [selectedDates, videosOnSelectedDates]);
-
 
   function onSubmit() {
     onSave({ videoIds: selectedVideoIds, apiKey: form.getValues('apiKey') });
@@ -133,7 +119,6 @@ export function ChannelForm({ onSave, isUpdating, hasExistingData }: ChannelForm
 
   const handleBackToChannels = () => {
     setSelectableVideos([]);
-    setSelectedDates([]);
     setSelectedVideoIds([]);
     setSetupStep('channels');
   };
@@ -143,7 +128,7 @@ export function ChannelForm({ onSave, isUpdating, hasExistingData }: ChannelForm
   };
   
   const handleSelectAllVisible = () => {
-    const visibleIds = videosOnSelectedDates.map(v => v.id);
+    const visibleIds = selectableVideos.map(v => v.id);
     setSelectedVideoIds(currentIds => {
       const newIds = new Set([...currentIds, ...visibleIds]);
       return Array.from(newIds);
@@ -151,8 +136,7 @@ export function ChannelForm({ onSave, isUpdating, hasExistingData }: ChannelForm
   };
 
   const handleSelectNone = () => {
-    const visibleIds = new Set(videosOnSelectedDates.map(v => v.id));
-    setSelectedVideoIds(currentIds => currentIds.filter(id => !visibleIds.has(id)));
+    setSelectedVideoIds([]);
   };
 
   return (
@@ -249,11 +233,11 @@ export function ChannelForm({ onSave, isUpdating, hasExistingData }: ChannelForm
                 <CardHeader>
                     <CardTitle>Step 2: Select Services</CardTitle>
                     <CardDescription>
-                      Choose the dates and specific services you want to analyze.
+                      Filter and select the services you want to analyze from the past 3 months.
                     </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <FormItem>
                         <FormLabel>Service Type</FormLabel>
                         <Select value={videoFilters.eventType} onValueChange={(value) => setVideoFilters(f => ({ ...f, eventType: value as VideoFilters['eventType']}))}>
@@ -278,20 +262,8 @@ export function ChannelForm({ onSave, isUpdating, hasExistingData }: ChannelForm
                                 <SelectItem value="any">Any</SelectItem>
                                 <SelectItem value="short">Short (&lt; 4 min)</SelectItem>
                                 <SelectItem value="medium">Medium (4-20 min)</SelectItem>
-                                <SelectItem value="long">Long (&gt; 20 min)</SelectItem>
-                            </SelectContent>
-                        </Select>
-                    </FormItem>
-                     <FormItem>
-                        <FormLabel>Months</FormLabel>
-                        <Select value={String(numberOfMonths)} onValueChange={(value) => setNumberOfMonths(Number(value))}>
-                            <SelectTrigger>
-                                <SelectValue placeholder="Months to show" />
-                            </SelectTrigger>
-                            <SelectContent>
-                                <SelectItem value="1">1 Month</SelectItem>
-                                <SelectItem value="2">2 Months</SelectItem>
-                                <SelectItem value="3">3 Months</SelectItem>
+                                <SelectItem value="long">Long (20-60 min)</SelectItem>
+                                <SelectItem value="veryLong">Very Long (&gt; 60 min)</SelectItem>
                             </SelectContent>
                         </Select>
                     </FormItem>
@@ -302,49 +274,47 @@ export function ChannelForm({ onSave, isUpdating, hasExistingData }: ChannelForm
                         <Loader2 className="animate-spin text-primary" size={32} />
                     </div>
                   ) : (
-                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 pt-4">
-                      <MultiSelectCalendar
-                          selected={selectedDates}
-                          onSelect={setSelectedDates}
-                          availableDates={availableVideoDates}
-                          month={startOfMonth(subMonths(new Date(), numberOfMonths - 1))}
-                          numberOfMonths={numberOfMonths}
-                      />
-                      <div className="space-y-3">
-                        <div className="flex justify-between items-center">
-                            <h4 className="font-semibold text-lg">Services on Selected Dates</h4>
-                            <div className="flex items-center gap-2">
-                                <Button variant="outline" size="sm" onClick={handleSelectAllVisible}>Select All</Button>
-                                <Button variant="outline" size="sm" onClick={handleSelectNone}>Select None</Button>
-                            </div>
+                    <div className="space-y-4 pt-4">
+                        <div className="flex justify-end items-center gap-2">
+                            <Button variant="outline" size="sm" onClick={handleSelectAllVisible}>Select All</Button>
+                            <Button variant="outline" size="sm" onClick={handleSelectNone}>Select None</Button>
                         </div>
-                         <ScrollArea className="h-80 rounded-md border">
-                            <div className="p-4 space-y-3">
-                                {videosOnSelectedDates.length > 0 ? videosOnSelectedDates.map(video => (
-                                    <div key={video.id} className="flex items-start gap-3 rounded-md bg-muted/50 p-3">
-                                        <Checkbox 
-                                            id={`video-${video.id}`} 
-                                            checked={selectedVideoIds.includes(video.id)}
-                                            onCheckedChange={(checked) => handleVideoSelection(video.id, !!checked)}
-                                            className="mt-1"
-                                        />
-                                        <div className="grid gap-1.5 leading-none">
-                                            <label htmlFor={`video-${video.id}`} className="text-sm font-medium leading-none cursor-pointer peer-disabled:cursor-not-allowed peer-disabled:opacity-70">
-                                              {video.title}
-                                            </label>
-                                            <p className="text-sm text-muted-foreground">{video.channel.name} - {new Date(video.uploadDate).toLocaleDateString()}</p>
+                         <ScrollArea className="h-96 rounded-md border">
+                            <div className="p-4 space-y-6">
+                                {Object.values(videosByChannel).length > 0 ? Object.values(videosByChannel).map(({ channel, videos }) => (
+                                    <div key={channel.id}>
+                                        <div className="flex items-center gap-3 mb-3">
+                                            <Image src={channel.avatarUrl} alt={channel.name} width={32} height={32} className="rounded-full" />
+                                            <h4 className="font-semibold text-lg">{channel.name}</h4>
+                                        </div>
+                                        <div className="space-y-3">
+                                            {videos.map(video => (
+                                                <div key={video.id} className="flex items-start gap-3 rounded-md bg-muted/50 p-3 ml-4">
+                                                    <Checkbox 
+                                                        id={`video-${video.id}`} 
+                                                        checked={selectedVideoIds.includes(video.id)}
+                                                        onCheckedChange={(checked) => handleVideoSelection(video.id, !!checked)}
+                                                        className="mt-1"
+                                                    />
+                                                    <div className="grid gap-1.5 leading-none">
+                                                        <label htmlFor={`video-${video.id}`} className="text-sm font-medium leading-none cursor-pointer peer-disabled:cursor-not-allowed peer-disabled:opacity-70">
+                                                          {video.title}
+                                                        </label>
+                                                        <p className="text-sm text-muted-foreground">{new Date(video.uploadDate).toLocaleDateString()}</p>
+                                                    </div>
+                                                </div>
+                                            ))}
                                         </div>
                                     </div>
                                 )) : (
                                     <div className="text-center text-muted-foreground p-8">
-                                        <p>No services found for the selected dates.</p>
-                                        <p className="text-xs mt-2">Try selecting different dates on the calendar.</p>
+                                        <p>No services found for the selected filters.</p>
+                                        <p className="text-xs mt-2">Try selecting different filters.</p>
                                     </div>
                                 )}
                             </div>
                         </ScrollArea>
                       </div>
-                    </div>
                   )}
                 </CardContent>
                 <CardFooter className="flex justify-between">
@@ -360,3 +330,5 @@ export function ChannelForm({ onSave, isUpdating, hasExistingData }: ChannelForm
     </div>
   );
 }
+
+    
