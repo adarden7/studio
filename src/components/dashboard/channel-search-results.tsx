@@ -13,7 +13,7 @@ type ChannelSearchResultsProps = {
 export function ChannelSearchResults({ isLoading, results, onSelect }: ChannelSearchResultsProps) {
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center p-4">
+      <div className="absolute z-10 w-full mt-1 bg-card border rounded-md shadow-lg p-4 flex items-center justify-center">
         <Loader2 className="animate-spin text-muted-foreground" />
       </div>
     );
