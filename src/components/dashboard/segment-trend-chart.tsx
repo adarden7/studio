@@ -99,8 +99,11 @@ export function SegmentTrendChart({ data }: { data: AnalyzedVideo[] }) {
     'hsl(var(--chart-3))',
     'hsl(var(--chart-4))',
     'hsl(var(--chart-5))',
-    'hsl(var(--chart-1) / 0.7)',
-    'hsl(var(--chart-2) / 0.7)',
+    'hsl(var(--chart-1) / 0.5)',
+    'hsl(var(--chart-2) / 0.5)',
+    'hsl(var(--chart-3) / 0.5)',
+    'hsl(var(--chart-4) / 0.5)',
+    'hsl(var(--chart-5) / 0.5)',
   ];
 
   const chartConfig = useMemo(() => {
@@ -137,7 +140,7 @@ export function SegmentTrendChart({ data }: { data: AnalyzedVideo[] }) {
                         checked={selectedSegments.includes(name)}
                         onCheckedChange={() => handleSegmentToggle(name)}
                         style={{'--theme-primary': chartConfig[name]?.color} as React.CSSProperties}
-                        className="data-[state=checked]:bg-[var(--theme-primary)] data-[state=checked]:border-[var(--theme-primary)]"
+                        className="data-[state=checked]:bg-[var(--theme-primary)] data-[state=checked]:text-white data-[state=checked]:border-[var(--theme-primary)]"
                     />
                     <Label htmlFor={`segment-toggle-${name}`} className="text-sm font-normal">
                         {name}
@@ -173,7 +176,7 @@ export function SegmentTrendChart({ data }: { data: AnalyzedVideo[] }) {
                     key={name}
                     dataKey={name}
                     stackId="a"
-                    fill={`var(--color-${name})`}
+                    fill={chartConfig[name]?.color}
                     radius={[4, 4, 0, 0]}
                 />
             ))}
