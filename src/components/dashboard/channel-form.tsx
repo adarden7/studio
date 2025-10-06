@@ -262,8 +262,7 @@ export function ChannelForm({ onSave, isUpdating, hasExistingData }: ChannelForm
                                 <SelectItem value="any">Any</SelectItem>
                                 <SelectItem value="short">Short (&lt; 4 min)</SelectItem>
                                 <SelectItem value="medium">Medium (4-20 min)</SelectItem>
-                                <SelectItem value="long">Long (20-60 min)</SelectItem>
-                                <SelectItem value="veryLong">Very Long (&gt; 60 min)</SelectItem>
+                                <SelectItem value="long">Long (&gt; 20 min)</SelectItem>
                             </SelectContent>
                         </Select>
                     </FormItem>
@@ -330,5 +329,3 @@ export function ChannelForm({ onSave, isUpdating, hasExistingData }: ChannelForm
     </div>
   );
 }
-
-    

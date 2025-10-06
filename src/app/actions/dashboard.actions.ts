@@ -97,8 +97,7 @@ export async function getVideosForSelection(channelIds: string[], apiKey: string
       url += `&eventType=${filters.eventType}`;
     }
     if (filters.videoDuration && filters.videoDuration !== 'any') {
-      const durationFilter = filters.videoDuration === 'veryLong' ? 'long' : filters.videoDuration;
-      url += `&videoDuration=${durationFilter}`;
+      url += `&videoDuration=${filters.videoDuration}`;
     }
 
     const searchResponse = await fetch(url);
@@ -106,36 +105,9 @@ export async function getVideosForSelection(channelIds: string[], apiKey: string
 
     if (!searchData.items) return [];
 
-    const videoIds = searchData.items.map((item:any) => item.id.videoId).join(',');
-    if (!videoIds) return [];
-
-    const detailsResponse = await fetch(`${YOUTUBE_API_URL}/videos?part=contentDetails&id=${videoIds}&key=${apiKey}`);
-    const detailsData = await detailsResponse.json();
-
-    let finalItems = searchData.items;
-
-    if (filters.videoDuration === 'veryLong') {
-      const longVideoIds = new Set();
-      detailsData.items?.forEach((item: any) => {
-          if (item.contentDetails?.duration) {
-            try {
-                const durationObj = parse(item.contentDetails.duration);
-                const totalSeconds = (durationObj.hours || 0) * 3600 + (durationObj.minutes || 0) * 60 + (durationObj.seconds || 0);
-                if (totalSeconds > 3600) {
-                    longVideoIds.add(item.id);
-                }
-            } catch (e) {
-                console.warn(`Could not parse duration ${item.contentDetails.duration}`);
-            }
-          }
-      });
-      finalItems = searchData.items.filter((item: any) => longVideoIds.has(item.id.videoId));
-    }
-
-
     const channel = await getChannelDetails(channelId, apiKey);
 
-    return finalItems.map((item: any) => ({
+    return searchData.items.map((item: any) => ({
       id: item.id.videoId,
       title: item.snippet.title,
       uploadDate: item.snippet.publishedAt,
