@@ -1,15 +1,13 @@
 
 'use client';
 
-import { useState, useEffect, useMemo, useCallback } from 'react';
-import { getAnalysisData, validateApiKey, getVideosByChannelIds } from '@/app/actions/dashboard.actions';
+import { useState, useEffect, useMemo } from 'react';
 import type { AnalyzedVideo, Channel } from '@/lib/types';
 import { Dashboard } from '@/components/dashboard/dashboard';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
-import { useToast } from '@/hooks/use-toast';
-import { Sidebar, SidebarContent, SidebarHeader, SidebarInset, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarGroup, SidebarGroupLabel, SidebarSeparator } from '@/components/ui/sidebar';
-import { AreaChart, ListVideo, Music4, Telescope, Filter, X, Music, Layers, ClipboardCheck, Loader2 } from 'lucide-react';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Sidebar, SidebarContent, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarGroup, SidebarGroupLabel, SidebarSeparator } from '@/components/ui/sidebar';
+import { AreaChart, ListVideo, Music4, Telescope, Filter, X, Music, Layers, ClipboardCheck } from 'lucide-react';
 import { useSidebar } from '@/components/ui/sidebar';
 import { DateRange } from 'react-day-picker';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -17,11 +15,7 @@ import { Button } from '@/components/ui/button';
 import { Calendar } from '@/components/ui/calendar';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
-import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
-
-const CACHE_KEY = 'worship-insights-analysis-cache';
-const CACHE_DURATION = 3 * 60 * 60 * 1000; // 3 hours
+import { MOCK_ANALYSIS_DATA } from '@/lib/mock-data';
 
 const LoadingSkeleton = () => (
   <div className="space-y-8">
@@ -50,268 +44,23 @@ const LoadingSkeleton = () => (
   </div>
 );
 
-const InitialSetupForm = ({ onSave, isUpdating }: { onSave: (values: { channelIds: string[], apiKey: string }) => void, isUpdating: boolean }) => {
-    const [apiKey, setApiKey] = useState('');
-    const [channelIds, setChannelIds] = useState('');
-
-    useEffect(() => {
-        const savedApiKey = localStorage.getItem('worship-insights-apikey');
-        if (savedApiKey) {
-            setApiKey(savedApiKey);
-        }
-        const savedChannelIds = localStorage.getItem('worship-insights-channels');
-        if (savedChannelIds) {
-            try {
-                const ids = JSON.parse(savedChannelIds);
-                if(Array.isArray(ids)) {
-                    setChannelIds(ids.join(', '));
-                }
-            } catch (e) {
-                console.error("Could not parse channel IDs from local storage", e);
-            }
-        }
-    }, []);
-
-    const handleSubmit = (e: React.FormEvent) => {
-        e.preventDefault();
-        const channelIdArray = channelIds.split(',').map(id => id.trim()).filter(id => id);
-        onSave({ channelIds: channelIdArray, apiKey });
-    }
-
-    return (
-        <div className="mx-auto max-w-2xl animate-in fade-in-50 duration-500">
-            <form onSubmit={handleSubmit}>
-                <Card className="bg-card/80">
-                    <CardHeader>
-                        <CardTitle>Worship Insights Setup</CardTitle>
-                        <CardDescription>
-                            Enter your YouTube API key and the channel IDs you want to analyze.
-                        </CardDescription>
-                    </CardHeader>
-                    <CardContent className="space-y-6">
-                        <div>
-                           <Label htmlFor="apiKey">YouTube API Key</Label>
-                            <Input
-                                id="apiKey"
-                                type="password"
-                                placeholder="Enter your YouTube Data API Key"
-                                value={apiKey}
-                                onChange={(e) => setApiKey(e.target.value)}
-                                required
-                            />
-                        </div>
-                         <div>
-                           <Label htmlFor="channelIds">Channel IDs</Label>
-                            <Textarea
-                                id="channelIds"
-                                placeholder="Enter comma-separated YouTube channel IDs, e.g., UCEI_j_1G_R22v1g2M3t4w, UC1..."
-                                value={channelIds}
-                                onChange={(e) => setChannelIds(e.target.value)}
-                                required
-                                rows={5}
-                            />
-                            <p className="text-sm text-muted-foreground mt-2">Find the channel ID in the channel's URL (it usually starts with 'UC').</p>
-                        </div>
-                    </CardContent>
-                    <CardFooter className="flex justify-end">
-                        <Button type="submit" disabled={isUpdating}>
-                            {isUpdating ? <Loader2 className="animate-spin" /> : 'Analyze Channels'}
-                        </Button>
-                    </CardFooter>
-                </Card>
-            </form>
-        </div>
-    );
-}
-
 type AnalysisView = 'all' | 'composition' | 'deep-dive' | 'engagement' | 'song-trends' | 'structure' | 'scorecard';
 
 export default function Home() {
-  const [channelFilters, setChannelFilters] = useState<string[]>([]);
-  const [apiKey, setApiKey] = useState<string>('');
   const [analysisData, setAnalysisData] = useState<AnalyzedVideo[] | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [isUpdating, setIsUpdating] = useState(false);
   const [activeView, setActiveView] = useState<AnalysisView>('all');
-  const { toast } = useToast();
 
   // Filters
   const [dateRange, setDateRange] = useState<DateRange | undefined>();
   const [selectedChannelFilters, setSelectedChannelFilters] = useState<string[]>([]);
-
-  const handleFetchData = useCallback(async (channelIds: string[], key: string, forceRefresh = false) => {
-    if (!key) {
-      if (!forceRefresh) setIsLoading(false);
-      return;
-    }
-    setIsUpdating(true);
-
-    try {
-        const videoIds = await getVideosByChannelIds(channelIds, key);
-        if (videoIds.length === 0) {
-            toast({
-                variant: 'destructive',
-                title: 'No Videos Found',
-                description: 'Could not find recent videos for the provided channel IDs. Please check the IDs and your API key permissions.',
-            });
-            setAnalysisData(null);
-            localStorage.removeItem(CACHE_KEY); // Clear stale cache
-            return;
-        }
-
-        const data = await getAnalysisData(videoIds, key);
-        
-        // Save to cache
-        const cacheData = {
-          timestamp: new Date().getTime(),
-          data: data,
-          channels: channelIds,
-        };
-        localStorage.setItem(CACHE_KEY, JSON.stringify(cacheData));
-
-        setAnalysisData(data);
-    } catch (error) {
-        console.error("Error fetching analysis data:", error);
-        toast({
-            variant: "destructive",
-            title: "Error Fetching Data",
-            description: "An error occurred while fetching data from the YouTube API. Please check the console for details.",
-        });
-    } finally {
-        setIsLoading(false);
-        setIsUpdating(false);
-    }
-  }, [toast]);
-
-  useEffect(() => {
-    const loadInitialData = async () => {
-        try {
-            const savedApiKey = localStorage.getItem('worship-insights-apikey');
-            const savedChannelIds = localStorage.getItem('worship-insights-channels');
-            const cachedAnalysis = localStorage.getItem(CACHE_KEY);
-
-            const ids = savedChannelIds ? JSON.parse(savedChannelIds) : [];
-
-            if (savedApiKey) {
-                setApiKey(savedApiKey);
-            }
-            
-            if (cachedAnalysis) {
-                const { timestamp, data, channels } = JSON.parse(cachedAnalysis);
-                const isCacheFresh = (new Date().getTime() - timestamp) < CACHE_DURATION;
-                const areChannelsSame = JSON.stringify(channels) === JSON.stringify(ids);
-
-                if (isCacheFresh && areChannelsSame && data) {
-                    toast({
-                        title: "Loaded from Cache",
-                        description: "Displaying cached data. Use 'Refresh Data' to get the latest.",
-                    });
-                    setAnalysisData(data);
-                    setIsLoading(false);
-                    return;
-                }
-            }
-
-            if (ids && ids.length > 0 && savedApiKey) {
-                await handleFetchData(ids, savedApiKey);
-            } else {
-                setIsLoading(false);
-            }
-        } catch (error) {
-            console.error("Failed to initialize from localStorage", error);
-            setIsLoading(false);
-        }
-    };
-    loadInitialData();
-  }, [handleFetchData, toast]);
   
   useEffect(() => {
-    if (analysisData) {
-      const uniqueIds = [...new Set(analysisData.map(d => d.channel.id))];
-      setChannelFilters(uniqueIds);
-      if(selectedChannelFilters.length === 0) {
-        setSelectedChannelFilters(uniqueIds);
-      }
-    }
-  }, [analysisData, selectedChannelFilters.length]);
+    // Load mock data on component mount
+    setAnalysisData(MOCK_ANALYSIS_DATA);
+    setIsLoading(false);
+  }, []);
 
-  const handleSave = async ({ channelIds, apiKey: key }: { channelIds: string[], apiKey: string }) => {
-    setIsUpdating(true);
-    const validation = await validateApiKey(key);
-    if (!validation.isValid) {
-      toast({
-        variant: 'destructive',
-        title: 'Invalid API Key',
-        description: validation.message || 'Please check your YouTube API key and try again.',
-      });
-      setIsUpdating(false);
-      return;
-    }
-
-    if (channelIds.length === 0) {
-        toast({
-            variant: 'destructive',
-            title: 'No Channel IDs Provided',
-            description: 'Please enter at least one channel ID to analyze.',
-        });
-        setIsUpdating(false);
-        return;
-    }
-
-    try {
-      localStorage.setItem('worship-insights-channels', JSON.stringify(channelIds));
-      localStorage.setItem('worship-insights-apikey', key);
-      
-      setAnalysisData(null);
-      setSelectedChannelFilters([]); // Reset filters
-      setIsLoading(true);
-      await handleFetchData(channelIds, key, true);
-    } catch (error) {
-      console.error("Failed to save to localStorage", error);
-      toast({
-        variant: "destructive",
-        title: "Error Saving Settings",
-        description: "Could not save settings to local storage.",
-      });
-      setIsUpdating(false);
-    }
-  };
-  
-  const handleUpdateChannels = () => {
-    setAnalysisData(null);
-    setChannelFilters([]);
-    setSelectedChannelFilters([]);
-    try {
-      localStorage.removeItem('worship-insights-channels');
-      localStorage.removeItem(CACHE_KEY);
-    } catch (error) {
-      console.error("Failed to remove from localStorage", error);
-    }
-  };
-
-  const handleRefresh = () => {
-      const savedChannelIds = localStorage.getItem('worship-insights-channels');
-      const savedApiKey = localStorage.getItem('worship-insights-apikey');
-      if (savedChannelIds && savedApiKey) {
-          const ids = JSON.parse(savedChannelIds);
-          setIsLoading(true);
-          handleFetchData(ids, savedApiKey, true);
-          toast({
-              title: "Refreshing Data",
-              description: "Fetching the latest information from YouTube.",
-          });
-      } else {
-          toast({
-              variant: "destructive",
-              title: "Cannot Refresh",
-              description: "No saved channels or API key to refresh from.",
-          });
-      }
-  };
-
-
-  const showDashboard = !isLoading && analysisData && analysisData.length > 0;
-  
   const uniqueChannels = useMemo(() => {
     if (!analysisData) return [];
     const seen = new Set<string>();
@@ -324,6 +73,12 @@ export default function Home() {
     }, [] as Channel[]);
   }, [analysisData]);
   
+  useEffect(() => {
+    if (uniqueChannels.length > 0 && selectedChannelFilters.length === 0) {
+      setSelectedChannelFilters(uniqueChannels.map(c => c.id));
+    }
+  }, [uniqueChannels, selectedChannelFilters.length]);
+
   const filteredData = useMemo(() => {
     if (!analysisData) return [];
     let filtered = analysisData;
@@ -360,7 +115,7 @@ export default function Home() {
   
   const clearFilters = () => {
     setDateRange(undefined);
-    setSelectedChannelFilters(channelFilters);
+    setSelectedChannelFilters(uniqueChannels.map(c => c.id));
   }
 
   const Nav = () => {
@@ -470,30 +225,28 @@ export default function Home() {
     );
   };
 
+  const showDashboard = !isLoading && filteredData;
 
   return (
     <div className="flex min-h-screen flex-col bg-background font-body">
       <div className="flex flex-1">
         {showDashboard && <Nav />}
-        <SidebarInset className="flex-1">
+        <div className="flex-1">
           <main className="flex-grow p-4 md:p-8">
             <div className="mx-auto w-full max-w-7xl">
               {isLoading ? (
                 <LoadingSkeleton />
               ) : showDashboard ? (
                 <Dashboard 
-                    data={filteredData} 
-                    onUpdateChannels={handleUpdateChannels} 
-                    onRefreshData={handleRefresh}
+                    data={filteredData}
                     activeView={activeView} 
-                    isUpdating={isUpdating}
                 />
               ) : (
-                <InitialSetupForm onSave={handleSave} isUpdating={isUpdating} />
+                <Card><CardHeader><CardTitle>No Data</CardTitle><CardDescription>There was a problem loading the mock data.</CardDescription></CardHeader></Card>
               )}
             </div>
           </main>
-        </SidebarInset>
+        </div>
       </div>
     </div>
   );
