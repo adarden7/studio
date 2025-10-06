@@ -6,14 +6,13 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, FormDescription } from '@/components/ui/form';
 import { Loader2 } from 'lucide-react';
 import { useEffect } from 'react';
-import { Textarea } from '@/components/ui/textarea';
 
 const formSchema = z.object({
   apiKey: z.string().min(1, 'Please enter your YouTube API Key.'),
-  channelIds: z.string().min(1, 'Please enter at least one YouTube Channel ID.'),
+  channelId: z.string().min(1, 'Please enter a YouTube Channel ID.'),
 });
 
 type ChannelFormProps = {
@@ -26,7 +25,7 @@ export function ChannelForm({ onSave, isUpdating }: ChannelFormProps) {
     resolver: zodResolver(formSchema),
     defaultValues: {
       apiKey: '',
-      channelIds: '',
+      channelId: '',
     },
   });
 
@@ -39,8 +38,8 @@ export function ChannelForm({ onSave, isUpdating }: ChannelFormProps) {
     if (savedChannels) {
       try {
         const ids = JSON.parse(savedChannels);
-        if (Array.isArray(ids)) {
-          form.setValue('channelIds', ids.join('\n'));
+        if (Array.isArray(ids) && ids.length > 0) {
+          form.setValue('channelId', ids[0]); // Load the first saved ID
         }
       } catch(e) {
         console.error("Could not parse saved channels", e);
@@ -49,8 +48,8 @@ export function ChannelForm({ onSave, isUpdating }: ChannelFormProps) {
   }, [form]);
   
   function onSubmit(values: z.infer<typeof formSchema>) {
-    const ids = values.channelIds.split('\n').map(id => id.trim()).filter(id => id);
-    onSave({ channelIds: ids, apiKey: values.apiKey });
+    // Pass the single ID as an array to the onSave handler
+    onSave({ channelIds: [values.channelId.trim()], apiKey: values.apiKey });
   }
 
   return (
@@ -59,7 +58,7 @@ export function ChannelForm({ onSave, isUpdating }: ChannelFormProps) {
         <CardHeader>
           <CardTitle>Set Up Your Dashboard</CardTitle>
           <CardDescription>
-            Enter your YouTube API key and 1 to 5 channel IDs to analyze.
+            Enter your YouTube API key and a channel ID to analyze.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -84,14 +83,13 @@ export function ChannelForm({ onSave, isUpdating }: ChannelFormProps) {
               />
               <FormField
                 control={form.control}
-                name="channelIds"
+                name="channelId"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>YouTube Channel IDs</FormLabel>
+                    <FormLabel>YouTube Channel ID</FormLabel>
                      <FormControl>
-                      <Textarea
-                        placeholder="Enter up to 5 YouTube Channel IDs, one per line."
-                        className="min-h-[100px]"
+                      <Input
+                        placeholder="Enter a YouTube Channel ID"
                         {...field}
                       />
                     </FormControl>
@@ -104,7 +102,7 @@ export function ChannelForm({ onSave, isUpdating }: ChannelFormProps) {
               />
 
               <Button type="submit" className="w-full bg-primary hover:bg-primary/90 text-primary-foreground" disabled={isUpdating}>
-                {isUpdating ? <Loader2 className="animate-spin" /> : 'Analyze Channels'}
+                {isUpdating ? <Loader2 className="animate-spin" /> : 'Analyze Channel'}
               </Button>
             </form>
           </Form>

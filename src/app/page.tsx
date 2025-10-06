@@ -113,6 +113,7 @@ export default function Home() {
     }
 
     try {
+      // Always store as an array, even if it's just one.
       localStorage.setItem('worship-insights-channels', JSON.stringify(ids));
       localStorage.setItem('worship-insights-apikey', key);
       setChannelIds(ids);
@@ -175,12 +176,12 @@ export default function Home() {
     }
 
     // Channel filter
-    if (selectedChannelFilters.length > 0) {
+    if (selectedChannelFilters.length > 0 && uniqueChannels.length > 1) {
       filtered = filtered.filter(item => selectedChannelFilters.includes(item.channel.id));
     }
     
     return filtered;
-  }, [analysisData, dateRange, selectedChannelFilters]);
+  }, [analysisData, dateRange, selectedChannelFilters, uniqueChannels]);
   
   const handleChannelFilterChange = (channelId: string) => {
     setSelectedChannelFilters(prev => 
