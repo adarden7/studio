@@ -2,12 +2,11 @@
 'use client';
 
 import { useMemo } from 'react';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
+import { ComposedChart, Bar, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import type { AnalyzedVideo, ServiceSegment } from '@/lib/types';
+import type { AnalyzedVideo } from '@/lib/types';
 import { format } from 'date-fns';
-import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 
 type ChartDataPoint = {
@@ -23,7 +22,7 @@ const chartColors = [
     'hsl(var(--chart-1))', 'hsl(var(--chart-2))', 'hsl(var(--chart-3))',
     'hsl(var(--chart-4))', 'hsl(var(--chart-5))', 'hsl(var(--chart-1) / 0.7)',
     'hsl(var(--chart-2) / 0.7)', 'hsl(var(--chart-3) / 0.7)', 'hsl(var(--chart-4) / 0.7)',
-    'hsl(var(--chart-5) / 0.7)',
+    'hsl(var(--chart-5)) / 0.7)',
 ];
 
 const VarianceBadge = ({ value }: { value: number }) => {
@@ -46,12 +45,12 @@ const VarianceBadge = ({ value }: { value: number }) => {
 
 const CustomTooltip = ({ active, payload, label }: any) => {
     if (active && payload && payload.length) {
-        // We need to group segments from the payload
         const segments: { name: string; value: number; color: string, leader: string, variance: number }[] = [];
         const seenSegments = new Set();
+        let totalDuration = 0;
         
         payload.forEach((p: any) => {
-            if (p.dataKey && !p.dataKey.includes('_leader') && !p.dataKey.includes('_variance') && !seenSegments.has(p.dataKey) && p.value > 0) {
+            if (p.dataKey && !p.dataKey.includes('_leader') && !p.dataKey.includes('_variance') && !p.dataKey.includes('totalDuration') && !seenSegments.has(p.dataKey) && p.value > 0) {
                 segments.push({
                     name: p.name,
                     value: p.value,
@@ -61,11 +60,17 @@ const CustomTooltip = ({ active, payload, label }: any) => {
                 });
                 seenSegments.add(p.dataKey);
             }
+            if (p.dataKey === 'totalDuration') {
+              totalDuration = p.value;
+            }
         });
 
         return (
         <div className="bg-background border rounded-lg p-3 shadow-lg min-w-[250px]">
-            <p className="font-bold mb-2">{`Service of ${label}`}</p>
+            <div className="flex justify-between items-center mb-2">
+              <p className="font-bold">{`Service of ${label}`}</p>
+              <p className="text-sm font-bold">{Math.round(totalDuration)} min</p>
+            </div>
             <div className="space-y-2">
                 {segments.map((seg, index) => (
                     <div key={index} className="flex justify-between items-center text-sm">
@@ -108,7 +113,12 @@ export function ServiceBreakdownChart({ channelName, data, allServicesData }: { 
     
     const allSegmentNames = Object.keys(segmentAverages).sort();
 
-    const config: any = {};
+    const config: any = {
+      totalDuration: {
+        label: "Total Duration",
+        color: "hsl(var(--foreground))",
+      }
+    };
     allSegmentNames.forEach((name, index) => {
         config[name] = {
             label: name,
@@ -144,21 +154,24 @@ export function ServiceBreakdownChart({ channelName, data, allServicesData }: { 
     <Card>
       <CardHeader>
         <CardTitle>{channelName} - Service Structure Breakdown</CardTitle>
-        <CardDescription>Weekly service composition. Hover over bars for segment details.</CardDescription>
+        <CardDescription>Weekly service composition with total duration line. Hover over bars for segment details.</CardDescription>
       </CardHeader>
       <CardContent>
         <ChartContainer config={chartConfig} className="min-h-[300px] w-full">
-          <BarChart data={chartData} layout="vertical" stackOffset="expand">
-            <CartesianGrid horizontal={false} />
-            <YAxis
-              type="category"
+          <ComposedChart data={chartData}>
+            <CartesianGrid vertical={false} />
+            <XAxis
               dataKey="date"
               tickLine={false}
               axisLine={false}
-              tickMargin={10}
-              width={80}
+              tickMargin={8}
             />
-            <XAxis type="number" hide={true} />
+            <YAxis
+                tickLine={false}
+                axisLine={false}
+                tickMargin={8}
+                unit="m"
+            />
             <Tooltip content={<CustomTooltip />} cursor={{ fill: 'hsl(var(--muted))' }} />
             <Legend />
             {allSegmentNames.map(name => (
@@ -168,9 +181,18 @@ export function ServiceBreakdownChart({ channelName, data, allServicesData }: { 
                     stackId="a" 
                     fill={chartConfig[name].color}
                     name={name}
+                    radius={[4, 4, 0, 0]}
                 />
             ))}
-          </BarChart>
+            <Line 
+                dataKey="totalDuration" 
+                type="monotone" 
+                stroke="var(--color-totalDuration)" 
+                strokeWidth={2} 
+                dot={false}
+                name="Total Duration"
+            />
+          </ComposedChart>
         </ChartContainer>
       </CardContent>
     </Card>
