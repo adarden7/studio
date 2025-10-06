@@ -4,6 +4,8 @@ import type { AnalyzedVideo, RawVideo, Channel } from '@/lib/types';
 import { analyzeVideoContent } from '@/ai/flows/analyze-video-content';
 import { findChannelWebsite } from '@/ai/flows/find-channel-website';
 import { analyzeServiceSegments } from '@/ai/flows/analyze-service-segments';
+import { analyzeThematicCoherence } from '@/ai/flows/analyze-thematic-coherence';
+import { analyzeValueAlignment } from '@/ai/flows/analyze-value-alignment';
 
 const YOUTUBE_API_URL = 'https://www.googleapis.com/youtube/v3';
 
@@ -132,19 +134,25 @@ export async function getAnalysisData(channelIds: string[], apiKey: string): Pro
       const analysisPromises = videos.map(video =>
         Promise.all([
           analyzeVideoContent({ title: video.title, description: video.description }),
-          analyzeServiceSegments({ videoDescription: video.description, videoDuration: video.duration || '' })
-        ]).then(([contentAnalysis, segmentAnalysis]) => {
-          const uploadDate = new Date(video.uploadDate);
-          const daysSinceUpload = Math.floor((new Date().getTime() - uploadDate.getTime()) / (1000 * 3600 * 24));
-          
-          return {
-            ...video,
-            ...contentAnalysis,
-            ...segmentAnalysis,
-            channel,
-            daysSinceUpload,
-          };
-        })
+          analyzeServiceSegments({ videoDescription: video.description, videoDuration: video.duration || '' }),
+          analyzeValueAlignment({ videoDescription: video.description }),
+        ]).then(([contentAnalysis, segmentAnalysis, valueAlignment]) =>
+          analyzeThematicCoherence({ sermonTheme: contentAnalysis.thematicConsistency, songList: contentAnalysis.keySongHymnList })
+          .then(coherenceAnalysis => {
+            const uploadDate = new Date(video.uploadDate);
+            const daysSinceUpload = Math.floor((new Date().getTime() - uploadDate.getTime()) / (1000 * 3600 * 24));
+            
+            return {
+              ...video,
+              ...contentAnalysis,
+              ...segmentAnalysis,
+              ...valueAlignment,
+              ...coherenceAnalysis,
+              channel,
+              daysSinceUpload,
+            };
+          })
+        )
       );
       return Promise.all(analysisPromises);
     });

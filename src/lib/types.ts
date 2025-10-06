@@ -26,6 +26,9 @@ export type AnalysisResult = {
   songStyleClassification: 'Traditional' | 'Contemporary' | 'Hybrid';
   keySongHymnList: string[];
   segments: ServiceSegment[];
+  coherenceScore: number;
+  alignmentRating: 'Low' | 'Medium' | 'High';
+  supportingEvidence: string;
 };
 
 export type AnalyzedVideo = RawVideo & AnalysisResult & {
