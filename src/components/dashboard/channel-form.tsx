@@ -115,8 +115,17 @@ export function ChannelForm({ onSave, isUpdating, hasExistingData }: ChannelForm
 
   const videosOnSelectedDates = useMemo(() => {
     const selectedDateStrs = new Set(selectedDates.map(d => d.toDateString()));
-    return selectableVideos.filter(v => selectedDateStrs.has(new Date(v.uploadDate).toDateString()));
+    return selectableVideos
+      .filter(v => selectedDateStrs.has(new Date(v.uploadDate).toDateString()))
+      .sort((a,b) => new Date(b.uploadDate).getTime() - new Date(a.uploadDate).getTime());
   }, [selectableVideos, selectedDates]);
+  
+  // When selected dates change, we should reflect this in the selected video IDs
+  useEffect(() => {
+    const visibleVideoIds = new Set(videosOnSelectedDates.map(v => v.id));
+    setSelectedVideoIds(prev => prev.filter(id => visibleVideoIds.has(id)));
+  }, [selectedDates, videosOnSelectedDates]);
+
 
   function onSubmit() {
     onSave({ videoIds: selectedVideoIds, apiKey: form.getValues('apiKey') });
@@ -131,6 +140,19 @@ export function ChannelForm({ onSave, isUpdating, hasExistingData }: ChannelForm
 
   const handleVideoSelection = (videoId: string, isSelected: boolean) => {
     setSelectedVideoIds(prev => isSelected ? [...prev, videoId] : prev.filter(id => id !== videoId));
+  };
+  
+  const handleSelectAllVisible = () => {
+    const visibleIds = videosOnSelectedDates.map(v => v.id);
+    setSelectedVideoIds(currentIds => {
+      const newIds = new Set([...currentIds, ...visibleIds]);
+      return Array.from(newIds);
+    });
+  };
+
+  const handleSelectNone = () => {
+    const visibleIds = new Set(videosOnSelectedDates.map(v => v.id));
+    setSelectedVideoIds(currentIds => currentIds.filter(id => !visibleIds.has(id)));
   };
 
   return (
@@ -289,7 +311,13 @@ export function ChannelForm({ onSave, isUpdating, hasExistingData }: ChannelForm
                           numberOfMonths={numberOfMonths}
                       />
                       <div className="space-y-3">
-                        <h4 className="font-semibold text-lg">Services on Selected Dates</h4>
+                        <div className="flex justify-between items-center">
+                            <h4 className="font-semibold text-lg">Services on Selected Dates</h4>
+                            <div className="flex items-center gap-2">
+                                <Button variant="outline" size="sm" onClick={handleSelectAllVisible}>Select All</Button>
+                                <Button variant="outline" size="sm" onClick={handleSelectNone}>Select None</Button>
+                            </div>
+                        </div>
                          <ScrollArea className="h-80 rounded-md border">
                             <div className="p-4 space-y-3">
                                 {videosOnSelectedDates.length > 0 ? videosOnSelectedDates.map(video => (
@@ -301,7 +329,7 @@ export function ChannelForm({ onSave, isUpdating, hasExistingData }: ChannelForm
                                             className="mt-1"
                                         />
                                         <div className="grid gap-1.5 leading-none">
-                                            <label htmlFor={`video-${video.id}`} className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">
+                                            <label htmlFor={`video-${video.id}`} className="text-sm font-medium leading-none cursor-pointer peer-disabled:cursor-not-allowed peer-disabled:opacity-70">
                                               {video.title}
                                             </label>
                                             <p className="text-sm text-muted-foreground">{video.channel.name} - {new Date(video.uploadDate).toLocaleDateString()}</p>
@@ -332,5 +360,3 @@ export function ChannelForm({ onSave, isUpdating, hasExistingData }: ChannelForm
     </div>
   );
 }
-
-    
