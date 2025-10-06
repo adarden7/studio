@@ -6,23 +6,15 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
-import { Loader2, Search, X } from 'lucide-react';
-import { useEffect, useState, useTransition } from 'react';
-import { searchForChannels } from '@/app/actions/dashboard.actions';
-import type { Channel } from '@/lib/types';
-import { ChannelSearchResults } from './channel-search-results';
-import Image from 'next/image';
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import { Loader2 } from 'lucide-react';
+import { useEffect } from 'react';
+import { Textarea } from '@/components/ui/textarea';
 
 const formSchema = z.object({
   apiKey: z.string().min(1, 'Please enter your YouTube API Key.'),
-  channelSearch: z.string().optional(),
+  channelIds: z.string().min(1, 'Please enter at least one YouTube Channel ID.'),
 });
-
-export type ChannelFormValues = {
-  channels: Channel[];
-  apiKey: string;
-};
 
 type ChannelFormProps = {
   onSave: (values: { channelIds: string[], apiKey: string }) => void;
@@ -30,15 +22,11 @@ type ChannelFormProps = {
 };
 
 export function ChannelForm({ onSave, isUpdating }: ChannelFormProps) {
-  const [selectedChannels, setSelectedChannels] = useState<Channel[]>([]);
-  const [searchResults, setSearchResults] = useState<Channel[]>([]);
-  const [isSearching, startSearchTransition] = useTransition();
-
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
       apiKey: '',
-      channelSearch: '',
+      channelIds: '',
     },
   });
 
@@ -47,38 +35,22 @@ export function ChannelForm({ onSave, isUpdating }: ChannelFormProps) {
     if (savedApiKey) {
       form.setValue('apiKey', savedApiKey);
     }
+    const savedChannels = localStorage.getItem('worship-insights-channels');
+    if (savedChannels) {
+      try {
+        const ids = JSON.parse(savedChannels);
+        if (Array.isArray(ids)) {
+          form.setValue('channelIds', ids.join('\n'));
+        }
+      } catch(e) {
+        console.error("Could not parse saved channels", e);
+      }
+    }
   }, [form]);
-
-  const handleSearch = (query: string) => {
-    if (query.length < 3) {
-        setSearchResults([]);
-        return;
-    };
-    startSearchTransition(async () => {
-      const results = await searchForChannels(query, form.getValues('apiKey'));
-      setSearchResults(results);
-    });
-  };
-
-  const handleSelectChannel = (channel: Channel) => {
-    if (selectedChannels.length < 5 && !selectedChannels.some(c => c.id === channel.id)) {
-      setSelectedChannels(prev => [...prev, channel]);
-    }
-    form.setValue('channelSearch', '');
-    setSearchResults([]);
-  }
-
-  const handleRemoveChannel = (channelId: string) => {
-    setSelectedChannels(prev => prev.filter(c => c.id !== channelId));
-  };
   
-  function onSubmit() {
-    if (selectedChannels.length === 0) {
-        form.setError('channelSearch', { type: 'manual', message: 'Please select at least one channel.'});
-        return;
-    }
-    const ids = selectedChannels.map(c => c.id);
-    onSave({ channelIds: ids, apiKey: form.getValues('apiKey') });
+  function onSubmit(values: z.infer<typeof formSchema>) {
+    const ids = values.channelIds.split('\n').map(id => id.trim()).filter(id => id);
+    onSave({ channelIds: ids, apiKey: values.apiKey });
   }
 
   return (
@@ -87,7 +59,7 @@ export function ChannelForm({ onSave, isUpdating }: ChannelFormProps) {
         <CardHeader>
           <CardTitle>Set Up Your Dashboard</CardTitle>
           <CardDescription>
-            Enter your YouTube API key, then search for and select 1 to 5 channels to analyze.
+            Enter your YouTube API key and 1 to 5 channel IDs to analyze.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -112,57 +84,26 @@ export function ChannelForm({ onSave, isUpdating }: ChannelFormProps) {
               />
               <FormField
                 control={form.control}
-                name="channelSearch"
+                name="channelIds"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Search for Channels</FormLabel>
-                    <div className="relative">
-                      <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                      <FormControl>
-                        <Input
-                          placeholder="Search by channel name or @handle..."
-                          {...field}
-                          onChange={(e) => {
-                            field.onChange(e);
-                            handleSearch(e.target.value);
-                          }}
-                          className="pl-10"
-                        />
-                      </FormControl>
-                    </div>
+                    <FormLabel>YouTube Channel IDs</FormLabel>
+                     <FormControl>
+                      <Textarea
+                        placeholder="Enter up to 5 YouTube Channel IDs, one per line."
+                        className="min-h-[100px]"
+                        {...field}
+                      />
+                    </FormControl>
                      <FormDescription>
-                      Begin typing to search for channels.
+                      You can find the Channel ID in the URL of a channel's homepage.
                     </FormDescription>
                     <FormMessage />
-                    <ChannelSearchResults
-                      isLoading={isSearching}
-                      results={searchResults}
-                      onSelect={handleSelectChannel}
-                    />
                   </FormItem>
                 )}
               />
 
-              {selectedChannels.length > 0 && (
-                <div className="space-y-3">
-                    <FormLabel>Selected Channels ({selectedChannels.length}/5)</FormLabel>
-                    <div className="space-y-2 rounded-md border p-3">
-                        {selectedChannels.map(channel => (
-                            <div key={channel.id} className="flex items-center justify-between">
-                                <div className="flex items-center gap-3">
-                                    <Image src={channel.avatarUrl} alt={channel.name} width={32} height={32} className="rounded-full" />
-                                    <span className="text-sm font-medium">{channel.name}</span>
-                                </div>
-                                <Button variant="ghost" size="icon" onClick={() => handleRemoveChannel(channel.id)} className="h-7 w-7">
-                                    <X className="h-4 w-4" />
-                                </Button>
-                            </div>
-                        ))}
-                    </div>
-                </div>
-              )}
-
-              <Button type="submit" className="w-full bg-primary hover:bg-primary/90 text-primary-foreground" disabled={isUpdating || selectedChannels.length === 0}>
+              <Button type="submit" className="w-full bg-primary hover:bg-primary/90 text-primary-foreground" disabled={isUpdating}>
                 {isUpdating ? <Loader2 className="animate-spin" /> : 'Analyze Channels'}
               </Button>
             </form>

@@ -39,26 +39,6 @@ export async function validateApiKey(apiKey: string): Promise<{isValid: boolean,
   }
 }
 
-export async function searchForChannels(query: string, apiKey: string): Promise<Channel[]> {
-  if (!query) return [];
-  try {
-    const response = await fetch(`${YOUTUBE_API_URL}/search?part=snippet&q=${encodeURIComponent(query)}&type=channel&maxResults=10&key=${apiKey}`);
-    const data = await response.json();
-    if (data.items) {
-      return data.items.map((item: any) => ({
-        id: item.snippet.channelId,
-        name: item.snippet.title,
-        avatarUrl: item.snippet.thumbnails.default.url,
-      }));
-    }
-    return [];
-  } catch (error) {
-    console.error("Channel search error:", error);
-    return [];
-  }
-}
-
-
 async function getChannelDetails(channelId: string, apiKey: string): Promise<Channel> {
   const response = await fetch(`${YOUTUBE_API_URL}/channels?part=snippet,brandingSettings&id=${channelId}&key=${apiKey}`);
   const data = await response.json();
