@@ -26,14 +26,12 @@ export function MultiSelectCalendar({ selected, onSelect, availableDates, ...pro
     return (
       <div
         className={cn(
-          "relative flex items-center justify-center",
-          buttonVariants({ variant: "ghost" }),
-          "h-9 w-9 p-0 font-normal"
+          "relative flex items-center justify-center h-9 w-9 p-0 font-normal",
         )}
       >
         <span>{dayProps.date.getDate()}</span>
         {isAvailable && (
-          <div className="absolute bottom-1.5 left-1/2 -translate-x-1/2 h-1 w-1 rounded-full bg-primary" />
+          <div className="absolute bottom-1.5 left-1/2 -translate-x-1/2 h-1.5 w-1.5 rounded-full bg-primary" />
         )}
       </div>
     );
@@ -53,15 +51,20 @@ export function MultiSelectCalendar({ selected, onSelect, availableDates, ...pro
         classNames={{
           day_selected: cn(
             buttonVariants({ variant: "default" }),
-            "h-9 w-9 p-0 font-normal"
+            "h-9 w-9 p-0 font-normal opacity-100 hover:bg-primary"
           ),
-          day: "h-9 w-9 p-0", // remove default hover styles from day
+          day_today: "bg-accent text-accent-foreground",
+          day_outside: "text-muted-foreground/50",
           day_disabled: "text-muted-foreground/50",
+          day: cn(
+              "h-9 w-9 p-0",
+              buttonVariants({ variant: "ghost" })
+          ),
         }}
         components={{
           Day: DayWithDot,
         }}
-        disabled={(date) => !dayIsAvailable(date)}
+        disabled={(date) => !dayIsAvailable(date) || props.disabled}
       />
     </div>
   );

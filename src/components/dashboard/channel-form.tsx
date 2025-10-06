@@ -39,6 +39,7 @@ export function ChannelForm({ onSave, isUpdating, hasExistingData }: ChannelForm
   const [selectableVideos, setSelectableVideos] = useState<SelectableVideo[]>([]);
   const [selectedDates, setSelectedDates] = useState<Date[]>([]);
   const [videoFilters, setVideoFilters] = useState<VideoFilters>({ eventType: 'completed', videoDuration: 'any' });
+  const [numberOfMonths, setNumberOfMonths] = useState(3);
   
   const debouncedSearchQuery = useDebounce(searchQuery, 300);
 
@@ -87,7 +88,6 @@ export function ChannelForm({ onSave, isUpdating, hasExistingData }: ChannelForm
     const videos = await getVideosForSelection(channelIds, form.getValues('apiKey'), videoFilters);
     setSelectableVideos(videos);
     
-    // By default, select all dates with videos
     const allVideoDates = videos.map(v => new Date(new Date(v.uploadDate).toDateString()));
     const uniqueDates = Array.from(new Set(allVideoDates.map(d => d.getTime()))).map(t => new Date(t));
     setSelectedDates(uniqueDates);
@@ -231,7 +231,7 @@ export function ChannelForm({ onSave, isUpdating, hasExistingData }: ChannelForm
                     </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid grid-cols-3 gap-4">
                     <FormItem>
                         <FormLabel>Service Type</FormLabel>
                         <Select value={videoFilters.eventType} onValueChange={(value) => setVideoFilters(f => ({ ...f, eventType: value as VideoFilters['eventType']}))}>
@@ -260,6 +260,19 @@ export function ChannelForm({ onSave, isUpdating, hasExistingData }: ChannelForm
                             </SelectContent>
                         </Select>
                     </FormItem>
+                     <FormItem>
+                        <FormLabel>Months</FormLabel>
+                        <Select value={String(numberOfMonths)} onValueChange={(value) => setNumberOfMonths(Number(value))}>
+                            <SelectTrigger>
+                                <SelectValue placeholder="Months to show" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="1">1 Month</SelectItem>
+                                <SelectItem value="2">2 Months</SelectItem>
+                                <SelectItem value="3">3 Months</SelectItem>
+                            </SelectContent>
+                        </Select>
+                    </FormItem>
                   </div>
 
                   {isSearching ? (
@@ -271,8 +284,8 @@ export function ChannelForm({ onSave, isUpdating, hasExistingData }: ChannelForm
                         selected={selectedDates}
                         onSelect={setSelectedDates}
                         availableDates={videoDates}
-                        month={startOfMonth(subMonths(new Date(), 2))}
-                        numberOfMonths={3}
+                        month={startOfMonth(subMonths(new Date(), numberOfMonths - 1))}
+                        numberOfMonths={numberOfMonths}
                     />
                   )}
                 </CardContent>
