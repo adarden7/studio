@@ -99,6 +99,8 @@ export function SegmentTrendChart({ data }: { data: AnalyzedVideo[] }) {
     'hsl(var(--chart-3))',
     'hsl(var(--chart-4))',
     'hsl(var(--chart-5))',
+    'hsl(var(--chart-1) / 0.7)',
+    'hsl(var(--chart-2) / 0.7)',
   ];
 
   const chartConfig = useMemo(() => {
@@ -108,14 +110,14 @@ export function SegmentTrendChart({ data }: { data: AnalyzedVideo[] }) {
         color: 'hsl(var(--foreground))',
       },
     };
-    selectedSegments.forEach((name, index) => {
+    allSegmentNames.forEach((name, index) => {
         config[name] = {
             label: name,
             color: chartColors[index % chartColors.length],
         };
     });
     return config;
-  }, [selectedSegments]);
+  }, [allSegmentNames]);
 
 
   return (
@@ -134,6 +136,8 @@ export function SegmentTrendChart({ data }: { data: AnalyzedVideo[] }) {
                         id={`segment-toggle-${name}`}
                         checked={selectedSegments.includes(name)}
                         onCheckedChange={() => handleSegmentToggle(name)}
+                        style={{'--theme-primary': chartConfig[name]?.color} as React.CSSProperties}
+                        className="data-[state=checked]:bg-[var(--theme-primary)] data-[state=checked]:border-[var(--theme-primary)]"
                     />
                     <Label htmlFor={`segment-toggle-${name}`} className="text-sm font-normal">
                         {name}
