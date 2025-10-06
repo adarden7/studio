@@ -14,9 +14,7 @@ type ChartDataPoint = {
   date: string;
   totalDuration: number;
 } & {
-  [segmentName: string]: number; // duration
-} & {
-  [segmentName_leader: string]: string; // leader
+  [segmentName: string]: number | string; // duration or leader
 } & {
   [segmentName_variance: string]: number; // variance
 };
@@ -53,7 +51,7 @@ const CustomTooltip = ({ active, payload, label }: any) => {
         const seenSegments = new Set();
         
         payload.forEach((p: any) => {
-            if (p.dataKey && !p.dataKey.includes('_leader') && !p.dataKey.includes('_variance') && !seenSegments.has(p.dataKey)) {
+            if (p.dataKey && !p.dataKey.includes('_leader') && !p.dataKey.includes('_variance') && !seenSegments.has(p.dataKey) && p.value > 0) {
                 segments.push({
                     name: p.name,
                     value: p.value,
@@ -110,6 +108,14 @@ export function ServiceBreakdownChart({ channelName, data, allServicesData }: { 
     
     const allSegmentNames = Object.keys(segmentAverages).sort();
 
+    const config: any = {};
+    allSegmentNames.forEach((name, index) => {
+        config[name] = {
+            label: name,
+            color: chartColors[index % chartColors.length],
+        };
+    });
+
     const chartData: ChartDataPoint[] = data.map(video => {
       const point: ChartDataPoint = {
         date: format(new Date(video.uploadDate), 'MMM d'),
@@ -131,15 +137,7 @@ export function ServiceBreakdownChart({ channelName, data, allServicesData }: { 
       return point;
     });
 
-    const config: any = {};
-    allSegmentNames.forEach((name, index) => {
-        config[name] = {
-            label: name,
-            color: chartColors[index % chartColors.length],
-        };
-    });
-
-    return { chartData, chartConfig, allSegmentNames };
+    return { chartData, chartConfig: config, allSegmentNames };
   }, [data, allServicesData]);
 
   return (
