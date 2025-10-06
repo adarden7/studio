@@ -2,7 +2,7 @@
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
-import { getAnalysisData, validateApiKey } from '@/app/actions/dashboard.actions';
+import { getAnalysisData, validateApiKey, getVideosByChannelIds } from '@/app/actions/dashboard.actions';
 import type { AnalyzedVideo, Channel } from '@/lib/types';
 import { Dashboard } from '@/components/dashboard/dashboard';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -47,32 +47,32 @@ const LoadingSkeleton = () => (
   </div>
 );
 
-const InitialSetupForm = ({ onSave, isUpdating }: { onSave: (values: { videoIds: string[], apiKey: string }) => void, isUpdating: boolean }) => {
+const InitialSetupForm = ({ onSave, isUpdating }: { onSave: (values: { channelIds: string[], apiKey: string }) => void, isUpdating: boolean }) => {
     const [apiKey, setApiKey] = useState('');
-    const [videoIds, setVideoIds] = useState('');
+    const [channelIds, setChannelIds] = useState('');
 
     useEffect(() => {
         const savedApiKey = localStorage.getItem('worship-insights-apikey');
         if (savedApiKey) {
             setApiKey(savedApiKey);
         }
-        const savedVideoIds = localStorage.getItem('worship-insights-videoIds');
-        if (savedVideoIds) {
+        const savedChannelIds = localStorage.getItem('worship-insights-channels');
+        if (savedChannelIds) {
             try {
-                const ids = JSON.parse(savedVideoIds);
+                const ids = JSON.parse(savedChannelIds);
                 if(Array.isArray(ids)) {
-                    setVideoIds(ids.join(', '));
+                    setChannelIds(ids.join(', '));
                 }
             } catch (e) {
-                console.error("Could not parse video IDs from local storage", e);
+                console.error("Could not parse channel IDs from local storage", e);
             }
         }
     }, []);
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
-        const videoIdArray = videoIds.split(',').map(id => id.trim()).filter(id => id);
-        onSave({ videoIds: videoIdArray, apiKey });
+        const channelIdArray = channelIds.split(',').map(id => id.trim()).filter(id => id);
+        onSave({ channelIds: channelIdArray, apiKey });
     }
 
     return (
@@ -82,7 +82,7 @@ const InitialSetupForm = ({ onSave, isUpdating }: { onSave: (values: { videoIds:
                     <CardHeader>
                         <CardTitle>Worship Insights Setup</CardTitle>
                         <CardDescription>
-                            Enter your YouTube API key and the video IDs you want to analyze.
+                            Enter your YouTube API key and the channel IDs you want to analyze.
                         </CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-6">
@@ -98,21 +98,21 @@ const InitialSetupForm = ({ onSave, isUpdating }: { onSave: (values: { videoIds:
                             />
                         </div>
                          <div>
-                           <Label htmlFor="videoIds">Video IDs</Label>
+                           <Label htmlFor="channelIds">Channel IDs</Label>
                             <Textarea
-                                id="videoIds"
-                                placeholder="Enter comma-separated YouTube video IDs, e.g., dQ_dI_F3b3k, 9bZkp7q19f0"
-                                value={videoIds}
-                                onChange={(e) => setVideoIds(e.target.value)}
+                                id="channelIds"
+                                placeholder="Enter comma-separated YouTube channel IDs, e.g., UCEI_j_1G_R22v1g2M3t4w, UC-9-kyTW8ZkZNDHQJ6Fgpw"
+                                value={channelIds}
+                                onChange={(e) => setChannelIds(e.target.value)}
                                 required
                                 rows={5}
                             />
-                            <p className="text-sm text-muted-foreground mt-2">Enter the IDs of the YouTube videos you want to analyze, separated by commas.</p>
+                            <p className="text-sm text-muted-foreground mt-2">Enter the IDs of the YouTube channels you want to analyze, separated by commas.</p>
                         </div>
                     </CardContent>
                     <CardFooter className="flex justify-end">
                         <Button type="submit" disabled={isUpdating}>
-                            {isUpdating ? <Loader2 className="animate-spin" /> : 'Analyze Videos'}
+                            {isUpdating ? <Loader2 className="animate-spin" /> : 'Analyze Channels'}
                         </Button>
                     </CardFooter>
                 </Card>
@@ -124,7 +124,7 @@ const InitialSetupForm = ({ onSave, isUpdating }: { onSave: (values: { videoIds:
 type AnalysisView = 'all' | 'composition' | 'deep-dive' | 'engagement' | 'song-trends' | 'structure' | 'scorecard';
 
 export default function Home() {
-  const [channelIds, setChannelIds] = useState<string[]>([]);
+  const [channelFilters, setChannelFilters] = useState<string[]>([]);
   const [apiKey, setApiKey] = useState<string>('');
   const [analysisData, setAnalysisData] = useState<AnalyzedVideo[] | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -139,10 +139,10 @@ export default function Home() {
 
   useEffect(() => {
     try {
-      const savedVideoIds = localStorage.getItem('worship-insights-videoIds');
+      const savedChannelIds = localStorage.getItem('worship-insights-channels');
       const savedApiKey = localStorage.getItem('worship-insights-apikey');
       
-      const ids = savedVideoIds ? JSON.parse(savedVideoIds) : [];
+      const ids = savedChannelIds ? JSON.parse(savedChannelIds) : [];
       
       if (savedApiKey) {
         setApiKey(savedApiKey);
@@ -160,29 +160,44 @@ export default function Home() {
   }, []);
   
   useEffect(() => {
-    // When analysisData is loaded or changed, update the channelIds and selectedChannelFilters
+    // When analysisData is loaded or changed, update the channelFilters and selectedChannelFilters
     if (analysisData) {
       const uniqueIds = [...new Set(analysisData.map(d => d.channel.id))];
-      setChannelIds(uniqueIds);
+      setChannelFilters(uniqueIds);
       if(selectedChannelFilters.length === 0) {
         setSelectedChannelFilters(uniqueIds);
       }
     }
   }, [analysisData, selectedChannelFilters.length]);
 
-  const handleFetchData = async (videoIds: string[], key: string, isInitialLoad = false) => {
+  const handleFetchData = async (channelIds: string[], key: string, isInitialLoad = false) => {
     if (!key) {
       if (!isInitialLoad) setIsLoading(false);
       return;
     }
     setIsUpdating(true);
+    const videoIds = await getVideosByChannelIds(channelIds, key);
+    if (videoIds.length === 0) {
+        toast({
+            variant: 'destructive',
+            title: 'No Videos Found',
+            description: 'Could not find recent videos for the provided channel IDs.',
+        });
+        setIsUpdating(false);
+        setIsLoading(false);
+        // Clear old data if any
+        setAnalysisData(null); 
+        // Also clear local storage so it doesn't try to load again on refresh
+        localStorage.removeItem('worship-insights-channels');
+        return;
+    }
     const data = await getAnalysisData(videoIds, key);
     setAnalysisData(data);
     setIsLoading(false);
     setIsUpdating(false);
   };
 
-  const handleSave = async ({ videoIds, apiKey: key }: { videoIds: string[], apiKey: string }) => {
+  const handleSave = async ({ channelIds, apiKey: key }: { channelIds: string[], apiKey: string }) => {
     setIsUpdating(true);
     const validation = await validateApiKey(key);
     if (!validation.isValid) {
@@ -195,24 +210,24 @@ export default function Home() {
       return;
     }
 
-    if (videoIds.length === 0) {
+    if (channelIds.length === 0) {
         toast({
             variant: 'destructive',
-            title: 'No Video IDs Provided',
-            description: 'Please enter at least one video ID to analyze.',
+            title: 'No Channel IDs Provided',
+            description: 'Please enter at least one channel ID to analyze.',
         });
         setIsUpdating(false);
         return;
     }
 
     try {
-      localStorage.setItem('worship-insights-videoIds', JSON.stringify(videoIds));
+      localStorage.setItem('worship-insights-channels', JSON.stringify(channelIds));
       localStorage.setItem('worship-insights-apikey', key);
       
       setAnalysisData(null);
       setSelectedChannelFilters([]); // Reset filters
       setIsLoading(true); // Show loading skeleton while fetching new data
-      await handleFetchData(videoIds, key);
+      await handleFetchData(channelIds, key);
     } catch (error) {
       console.error("Failed to save to localStorage", error);
       toast({
@@ -226,10 +241,10 @@ export default function Home() {
   
   const handleUpdateChannels = () => {
     setAnalysisData(null);
-    setChannelIds([]);
+    setChannelFilters([]);
     setSelectedChannelFilters([]);
     try {
-      localStorage.removeItem('worship-insights-videoIds');
+      localStorage.removeItem('worship-insights-channels');
       // Intentionally keep API key for user convenience
     } catch (error) {
       console.error("Failed to remove from localStorage", error);
@@ -286,7 +301,7 @@ export default function Home() {
   
   const clearFilters = () => {
     setDateRange(undefined);
-    setSelectedChannelFilters(channelIds);
+    setSelectedChannelFilters(channelFilters);
   }
 
   const Nav = () => {

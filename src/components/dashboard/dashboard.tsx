@@ -1,3 +1,4 @@
+
 'use client';
 
 import type { AnalyzedVideo } from '@/lib/types';
@@ -28,23 +29,22 @@ export function Dashboard({ data, onUpdateChannels, activeView }: DashboardProps
   const [numberOfServices, setNumberOfServices] = useState(5);
   const [isSingleChannel, setIsSingleChannel] = useState(false);
 
+  const uniqueChannelIds = useMemo(() => [...new Set(data.map(video => video.channel.id))], [data]);
+
   useEffect(() => {
-    try {
-      const savedChannels = localStorage.getItem('worship-insights-channels');
-      if (savedChannels) {
-        const ids = JSON.parse(savedChannels);
-        if (Array.isArray(ids) && ids.length > 0) {
-          setPrimaryChannelId(ids[0]);
-          const single = ids.length === 1;
-          setIsSingleChannel(single);
-          // Default to compare mode if multiple channels, single view if one.
-          setIsCompareMode(!single); 
-        }
-      }
-    } catch (e) {
-      console.error('Failed to get primary channel from local storage', e);
+    const isSingle = uniqueChannelIds.length === 1;
+    setIsSingleChannel(isSingle);
+    
+    // Set compare mode based on number of channels
+    setIsCompareMode(!isSingle);
+
+    // Set a primary channel if one isn't set or the old one is gone
+    if (isSingle) {
+      setPrimaryChannelId(uniqueChannelIds[0]);
+    } else if (!primaryChannelId || !uniqueChannelIds.includes(primaryChannelId)) {
+      setPrimaryChannelId(uniqueChannelIds[0] || null);
     }
-  }, [data]);
+  }, [uniqueChannelIds, primaryChannelId]);
 
   const filteredData = useMemo(() => {
     let services = data;
@@ -55,7 +55,8 @@ export function Dashboard({ data, onUpdateChannels, activeView }: DashboardProps
     
     // When NOT in compare mode and it's a single channel analysis, apply the service count slider
     if (!isCompareMode && isSingleChannel) {
-        return services.slice(0, numberOfServices);
+        // Sort by date before slicing
+        return services.sort((a,b) => new Date(b.uploadDate).getTime() - new Date(a.uploadDate).getTime()).slice(0, numberOfServices);
     }
 
     return services;
@@ -92,10 +93,10 @@ export function Dashboard({ data, onUpdateChannels, activeView }: DashboardProps
         )}
       </div>
 
-      {primaryChannelId && (
+      {filteredData.length > 0 && (
         <div className="grid grid-cols-1 gap-8">
           {(activeView === 'all' || activeView === 'scorecard') && <FmwScorecardWidget data={filteredData} />}
-          {(activeView === 'all' || activeView === 'composition') && <ServiceCompositionCharts data={filteredData} primaryChannelId={primaryChannelId} isCompareMode={isCompareMode} />}
+          {(activeView === 'all' || activeView === 'composition') && primaryChannelId && <ServiceCompositionCharts data={filteredData} primaryChannelId={primaryChannelId} isCompareMode={isCompareMode} />}
           {(activeView === 'all' || activeView === 'structure') && <ServiceStructureWidget data={filteredData} isCompareMode={isCompareMode} />}
           {(activeView === 'all' || activeView === 'deep-dive') && <ContentDeepDiveTable data={filteredData} />}
           {(activeView === 'all' || activeView === 'song-trends') && <SongListWidget data={filteredData} />}

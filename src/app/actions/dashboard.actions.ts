@@ -84,6 +84,34 @@ async function getVideosDetails(videoIds: string[], apiKey: string): Promise<Raw
     }));
 }
 
+export async function getVideosByChannelIds(channelIds: string[], apiKey: string): Promise<string[]> {
+  if (!apiKey) {
+    console.error('YouTube API key is not configured.');
+    return [];
+  }
+  if (!channelIds || channelIds.length === 0) {
+    return [];
+  }
+
+  const threeMonthsAgo = new Date();
+  threeMonthsAgo.setMonth(threeMonthsAgo.getMonth() - 3);
+
+  try {
+    const videoIdPromises = channelIds.map(async (channelId) => {
+      const response = await fetch(`${YOUTUBE_API_URL}/search?key=${apiKey}&channelId=${channelId}&part=snippet,id&order=date&maxResults=10&type=video&publishedAfter=${threeMonthsAgo.toISOString()}`);
+      const data = await response.json();
+      return data.items ? data.items.map((item: any) => item.id.videoId) : [];
+    });
+
+    const videoIdArrays = await Promise.all(videoIdPromises);
+    const allVideoIds = videoIdArrays.flat();
+    return [...new Set(allVideoIds)];
+  } catch (error) {
+    console.error("Error fetching video IDs by channel:", error);
+    return [];
+  }
+}
+
 
 export async function getAnalysisData(videoIds: string[], apiKey: string): Promise<AnalyzedVideo[]> {
   if (!apiKey) {
