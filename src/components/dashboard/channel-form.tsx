@@ -130,7 +130,7 @@ export function ChannelForm({ onSave, isUpdating, hasExistingData }: ChannelForm
   
   const handleSelectAllVisible = () => {
     const visibleIds = selectableVideos.map(v => v.id);
-    setSelectedVideoIds(Array.from(new Set([...selectedVideoIds, ...visibleIds])));
+    setSelectedVideoIds(Array.from(new Set([...visibleIds])));
   };
 
   const handleSelectNone = () => {
