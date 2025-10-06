@@ -27,6 +27,9 @@ const songPool: Song[] = [
     { title: 'How Great Thou Art', genre: 'Hymn', bpm: 65, theologicalConsistency: 'High', keyThemes: ['Awe', 'Majesty of God', 'Creation'] },
 ];
 
+const leaders = ['Alex', 'Brian', 'Chris', 'David', 'Emily', 'Sarah'];
+const pastors = ['Pastor Steven', 'Pastor Craig', 'Pastor Brian'];
+
 // Helper to get a random subset of songs
 const getSongSet = (): Song[] => {
     const shuffled = [...songPool].sort(() => 0.5 - Math.random());
@@ -44,6 +47,8 @@ function generateRandomData(channelKey: 'UC1' | 'UC2' | 'UC3', videoCount: numbe
     const daysSinceUpload = Math.floor((new Date().getTime() - uploadDate.getTime()) / (1000 * 3600 * 24));
     const theme = themes[Math.floor(Math.random() * themes.length)];
     const songSet = getSongSet();
+    const worshipLeader = leaders[Math.floor(Math.random() * leaders.length)];
+    const pastor = pastors[Math.floor(Math.random() * pastors.length)];
 
     videos.push({
       id: `${channel.id}-v${i + 1}`,
@@ -59,10 +64,10 @@ function generateRandomData(channelKey: 'UC1' | 'UC2' | 'UC3', videoCount: numbe
       songStyleClassification: styles[Math.floor(Math.random() * styles.length)],
       keySongHymnList: songSet,
       segments: [
-          { segmentName: 'Opening Worship', durationInMinutes: 15 + Math.floor(Math.random() * 5) - 2 },
-          { segmentName: 'Announcements', durationInMinutes: 5 + Math.floor(Math.random() * 3) - 1 },
-          { segmentName: 'Sermon', durationInMinutes: 40 + Math.floor(Math.random() * 10) - 5 },
-          { segmentName: 'Closing Worship', durationInMinutes: 10 + Math.floor(Math.random() * 5) - 2 },
+          { segmentName: 'Opening Worship', durationInMinutes: 15 + Math.floor(Math.random() * 5) - 2, leader: worshipLeader },
+          { segmentName: 'Announcements', durationInMinutes: 5 + Math.floor(Math.random() * 3) - 1, leader: 'Host' },
+          { segmentName: 'Sermon', durationInMinutes: 40 + Math.floor(Math.random() * 10) - 5, leader: pastor },
+          { segmentName: 'Closing Worship', durationInMinutes: 10 + Math.floor(Math.random() * 5) - 2, leader: worshipLeader },
       ],
       coherenceScore: 70 + Math.floor(Math.random() * 30),
       alignmentRating: ['Low', 'Medium', 'High'][Math.floor(Math.random() * 3)] as 'Low' | 'Medium' | 'High',

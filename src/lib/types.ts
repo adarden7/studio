@@ -1,3 +1,4 @@
+'use client';
 
 export type Channel = {
   id: string;
@@ -27,6 +28,7 @@ export type SelectableVideo = {
 export type ServiceSegment = {
   segmentName: string;
   durationInMinutes: number;
+  leader: string;
 };
 
 export type Song = {
@@ -48,10 +50,11 @@ export type AnalysisResult = {
   supportingEvidence: string;
 };
 
-export type AnalyzedVideo = RawVideo & AnalysisResult & {
-  channel: Channel;
-  daysSinceUpload: number;
-};
+export type AnalyzedVideo = RawVideo &
+  AnalysisResult & {
+    channel: Channel;
+    daysSinceUpload: number;
+  };
 
 export type VideoFilters = {
   // No filters are currently defined as the video selection UI has been simplified.

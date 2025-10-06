@@ -12,7 +12,7 @@ import { Switch } from '@/components/ui/switch';
 import { Slider } from '@/components/ui/slider';
 import { SidebarTrigger } from '@/components/ui/sidebar';
 import { SongListWidget } from './song-list-widget';
-import { ServiceStructureWidget } from './service-structure-widget';
+import { ServiceStructureTable } from './service-structure-table';
 import { FmwScorecardWidget } from './fmw-scorecard-widget';
 import { Loader2, RefreshCw } from 'lucide-react';
 
@@ -59,8 +59,8 @@ export function Dashboard({ data, activeView }: DashboardProps) {
         return services.sort((a,b) => new Date(b.uploadDate).getTime() - new Date(a.uploadDate).getTime()).slice(0, numberOfServices);
     }
 
-    return services;
-  }, [data, isSingleChannel, isCompareMode, primaryChannelId, numberOfServices]);
+    return services.sort((a,b) => new Date(b.uploadDate).getTime() - new Date(a.uploadDate).getTime()).slice(0, numberOfServices * uniqueChannelIds.length);
+  }, [data, isSingleChannel, isCompareMode, primaryChannelId, numberOfServices, uniqueChannelIds.length]);
 
 
   return (
@@ -77,26 +77,24 @@ export function Dashboard({ data, activeView }: DashboardProps) {
             <Switch id="compare-mode" checked={isCompareMode} onCheckedChange={setIsCompareMode} disabled={isSingleChannel} />
             <Label htmlFor="compare-mode">Compare All Channels</Label>
         </div>
-        {!isCompareMode && isSingleChannel && (
-          <div className="grid gap-2 pt-2">
-            <Label htmlFor="service-count-slider">Number of Services to Analyze: {numberOfServices}</Label>
-            <Slider
-              id="service-count-slider"
-              min={1}
-              max={10}
-              step={1}
-              value={[numberOfServices]}
-              onValueChange={(value) => setNumberOfServices(value[0])}
-            />
-          </div>
-        )}
+        <div className="grid gap-2 pt-2">
+          <Label htmlFor="service-count-slider">Number of Weeks to Analyze: {numberOfServices}</Label>
+          <Slider
+            id="service-count-slider"
+            min={1}
+            max={10}
+            step={1}
+            value={[numberOfServices]}
+            onValueChange={(value) => setNumberOfServices(value[0])}
+          />
+        </div>
       </div>
 
       {filteredData.length > 0 && (
         <div className="grid grid-cols-1 gap-8">
           {(activeView === 'all' || activeView === 'scorecard') && <FmwScorecardWidget data={filteredData} />}
           {(activeView === 'all' || activeView === 'composition') && primaryChannelId && <ServiceCompositionCharts data={filteredData} primaryChannelId={primaryChannelId} isCompareMode={isCompareMode} />}
-          {(activeView === 'all' || activeView === 'structure') && <ServiceStructureWidget data={filteredData} isCompareMode={isCompareMode} />}
+          {(activeView === 'all' || activeView === 'structure') && <ServiceStructureTable data={filteredData} />}
           {(activeView === 'all' || activeView === 'deep-dive') && <ContentDeepDiveTable data={filteredData} />}
           {(activeView === 'all' || activeView === 'song-trends') && <SongListWidget data={filteredData} />}
           {(activeView === 'all' || activeView === 'engagement') && <EngagementChart data={filteredData} isCompareMode={isCompareMode} />}
