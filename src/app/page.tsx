@@ -2,8 +2,8 @@
 
 import { useState, useEffect, useMemo } from 'react';
 import { getAnalysisData, validateApiKey } from '@/app/actions/dashboard.actions';
-import type { AnalyzedVideo } from '@/lib/types';
-import { ChannelForm, type ChannelFormValues } from '@/components/dashboard/channel-form';
+import type { AnalyzedVideo, Channel } from '@/lib/types';
+import { ChannelForm } from '@/components/dashboard/channel-form';
 import { Dashboard } from '@/components/dashboard/dashboard';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
@@ -99,7 +99,7 @@ export default function Home() {
     setIsUpdating(false);
   };
 
-  const handleSave = async ({ channelIds: ids, apiKey: key }: ChannelFormValues) => {
+  const handleSave = async ({ channelIds: ids, apiKey: key }: { channelIds: string[], apiKey: string }) => {
     setIsUpdating(true);
     const validation = await validateApiKey(key);
     if (!validation.isValid) {
@@ -153,7 +153,7 @@ export default function Home() {
         acc.push(video.channel);
       }
       return acc;
-    }, [] as typeof analysisData[0]['channel'][]);
+    }, [] as Channel[]);
   }, [analysisData]);
   
   const filteredData = useMemo(() => {
