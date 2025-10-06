@@ -8,14 +8,15 @@ import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, FormDescription } from '@/components/ui/form';
 import { Loader2, X, Search, ArrowRight } from 'lucide-react';
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useMemo } from 'react';
 import { searchForChannels, getVideosForSelection } from '@/app/actions/dashboard.actions';
 import { useDebounce } from '@/hooks/use-debounce';
 import type { Channel, SelectableVideo, VideoFilters } from '@/lib/types';
 import { ChannelSearchResults } from './channel-search-results';
-import { VideoSelection } from './video-selection';
+import { MultiSelectCalendar } from './multi-select-calendar';
 import Image from 'next/image';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { addDays, startOfMonth, subMonths } from 'date-fns';
 
 const formSchema = z.object({
   apiKey: z.string().min(1, 'Please enter your YouTube API Key.'),
@@ -35,7 +36,7 @@ export function ChannelForm({ onSave, isUpdating, hasExistingData }: ChannelForm
   const [searchResults, setSearchResults] = useState<Channel[]>([]);
   const [isSearching, setIsSearching] = useState(false);
   const [selectableVideos, setSelectableVideos] = useState<SelectableVideo[]>([]);
-  const [selectedVideoIds, setSelectedVideoIds] = useState<string[]>([]);
+  const [selectedDates, setSelectedDates] = useState<Date[]>([]);
   const [videoFilters, setVideoFilters] = useState<VideoFilters>({ eventType: 'completed', videoDuration: 'any' });
   
   const debouncedSearchQuery = useDebounce(searchQuery, 300);
@@ -79,22 +80,46 @@ export function ChannelForm({ onSave, isUpdating, hasExistingData }: ChannelForm
     setSelectedChannels(prev => prev.filter(c => c.id !== channelId));
   };
 
-  const handleProceedToVideos = async () => {
+  const handleProceedToVideos = useCallback(async () => {
     setIsSearching(true);
     const channelIds = selectedChannels.map(c => c.id);
     const videos = await getVideosForSelection(channelIds, form.getValues('apiKey'), videoFilters);
     setSelectableVideos(videos);
-    setSelectedVideoIds(videos.map(v => v.id)); // Select all by default
+    
+    // By default, select all dates with videos
+    const allVideoDates = videos.map(v => new Date(new Date(v.uploadDate).toDateString()));
+    const uniqueDates = Array.from(new Set(allVideoDates.map(d => d.getTime()))).map(t => new Date(t));
+    setSelectedDates(uniqueDates);
+
     setSetupStep('videos');
     setIsSearching(false);
-  };
+  }, [selectedChannels, form, videoFilters]);
   
   useEffect(() => {
     if (setupStep === 'videos' && selectedChannels.length > 0) {
         handleProceedToVideos();
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [videoFilters, setupStep]);
+  }, [videoFilters, setupStep, selectedChannels, handleProceedToVideos]);
+
+  const { videoDates, videosByDate } = useMemo(() => {
+    const dates = selectableVideos.map(v => new Date(new Date(v.uploadDate).toDateString()));
+    const videosMap = new Map<string, SelectableVideo[]>();
+    selectableVideos.forEach(video => {
+        const dateStr = new Date(video.uploadDate).toDateString();
+        if (!videosMap.has(dateStr)) {
+            videosMap.set(dateStr, []);
+        }
+        videosMap.get(dateStr)!.push(video);
+    });
+    return { videoDates: dates, videosByDate: videosMap };
+  }, [selectableVideos]);
+
+  const selectedVideoIds = useMemo(() => {
+    return selectedDates.flatMap(date => {
+        const dateStr = date.toDateString();
+        return videosByDate.get(dateStr)?.map(v => v.id) || [];
+    });
+  }, [selectedDates, videosByDate]);
 
 
   function onSubmit() {
@@ -103,7 +128,7 @@ export function ChannelForm({ onSave, isUpdating, hasExistingData }: ChannelForm
 
   const handleBackToChannels = () => {
     setSelectableVideos([]);
-    setSelectedVideoIds([]);
+    setSelectedDates([]);
     setSetupStep('channels');
   };
 
@@ -120,7 +145,7 @@ export function ChannelForm({ onSave, isUpdating, hasExistingData }: ChannelForm
                   </CardDescription>
                 </CardHeader>
                 <CardContent>
-                    <form onSubmit={e => e.preventDefault()} className="space-y-6">
+                    <div className="space-y-6">
                       <FormField
                         control={form.control}
                         name="apiKey"
@@ -187,7 +212,7 @@ export function ChannelForm({ onSave, isUpdating, hasExistingData }: ChannelForm
                             </div>
                         </div>
                       )}
-                    </form>
+                    </div>
                 </CardContent>
                 <CardFooter className="flex justify-end gap-2">
                     {hasExistingData && <Button variant="outline" onClick={() => window.location.reload()}>Go to Dashboard</Button>}
@@ -201,7 +226,7 @@ export function ChannelForm({ onSave, isUpdating, hasExistingData }: ChannelForm
                 <CardHeader>
                     <CardTitle>Step 2: Select Services</CardTitle>
                     <CardDescription>
-                      Choose the services from the last 3 months you want to analyze. By default, all are selected.
+                      Choose the dates of services from the last 3 months you want to analyze. All available services on a selected date will be included.
                     </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
@@ -222,7 +247,7 @@ export function ChannelForm({ onSave, isUpdating, hasExistingData }: ChannelForm
                     </FormItem>
                     <FormItem>
                         <FormLabel>Duration</FormLabel>
-                        <Select value={videoFilters.videoDuration} onValuechange={(value) => setVideoFilters(f => ({ ...f, videoDuration: value as VideoFilters['videoDuration']}))}>
+                        <Select value={videoFilters.videoDuration} onValueChange={(value) => setVideoFilters(f => ({ ...f, videoDuration: value as VideoFilters['videoDuration']}))}>
                             <SelectTrigger>
                                 <SelectValue placeholder="Select duration" />
                             </SelectTrigger>
@@ -241,10 +266,12 @@ export function ChannelForm({ onSave, isUpdating, hasExistingData }: ChannelForm
                         <Loader2 className="animate-spin" />
                     </div>
                   ) : (
-                    <VideoSelection 
-                        videos={selectableVideos}
-                        selectedIds={selectedVideoIds}
-                        setSelectedIds={setSelectedVideoIds}
+                    <MultiSelectCalendar
+                        selected={selectedDates}
+                        onSelect={setSelectedDates}
+                        availableDates={videoDates}
+                        month={startOfMonth(subMonths(new Date(), 2))}
+                        numberOfMonths={3}
                     />
                   )}
                 </CardContent>
