@@ -130,7 +130,7 @@ export async function getVideosByChannelIds(rawChannelIds: string[], apiKey: str
 
     try {
         const videoIdPromises = resolvedIds.map(async (channelId) => {
-            const response = await fetch(`${YOUTUBE_API_URL}/search?key=${apiKey}&channelId=${channelId}&part=id&order=date&maxResults=10&type=video&publishedAfter=${threeMonthsAgo.toISOString()}`);
+            const response = await fetch(`${YOUTUBE_API_URL}/search?key=${apiKey}&channelId=${channelId}&part=id&order=date&maxResults=50&type=video&publishedAfter=${threeMonthsAgo.toISOString()}`);
             const data = await response.json();
             return data.items ? data.items.map((item: any) => item.id.videoId) : [];
         });
