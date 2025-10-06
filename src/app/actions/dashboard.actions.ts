@@ -109,7 +109,10 @@ export async function getVideosForSelection(channelIds: string[], apiKey: string
   const allVideos = await getVideosDetails(allVideoIds, apiKey);
 
   const channelDetailsMap = new Map<string, Channel>();
-  const channelDetailsPromises = channelIds.map(id => getChannelDetails(id, apiKey));
+  // Use a Set to get unique channel IDs from the fetched videos
+  const uniqueChannelIds = [...new Set(allVideos.map(v => v.channelId))];
+  
+  const channelDetailsPromises = uniqueChannelIds.map(id => getChannelDetails(id, apiKey));
   const channelDetailsArray = await Promise.all(channelDetailsPromises);
   channelDetailsArray.forEach(ch => channelDetailsMap.set(ch.id, ch));
   
