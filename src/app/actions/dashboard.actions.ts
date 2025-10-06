@@ -90,31 +90,43 @@ export async function getVideosForSelection(channelIds: string[], apiKey: string
   threeMonthsAgo.setMonth(threeMonthsAgo.getMonth() - 3);
   const publishedAfter = threeMonthsAgo.toISOString();
 
-  const videoPromises = channelIds.map(async (channelId) => {
-    let url = `${YOUTUBE_API_URL}/search?part=snippet&channelId=${channelId}&order=date&type=video&maxResults=50&publishedAfter=${publishedAfter}&key=${apiKey}`;
+  const videoIdPromises = channelIds.map(async (channelId) => {
+    let url = `${YOUTUBE_API_URL}/search?part=id&channelId=${channelId}&order=date&type=video&maxResults=50&publishedAfter=${publishedAfter}&key=${apiKey}`;
     if (filters.eventType && filters.eventType !== 'any') {
       url += `&eventType=${filters.eventType}`;
     }
    
     const searchResponse = await fetch(url);
     const searchData = await searchResponse.json();
-
-    if (!searchData.items) return [];
-
-    const channel = await getChannelDetails(channelId, apiKey);
-
-    return searchData.items.map((item: any) => ({
-      id: item.id.videoId,
-      title: item.snippet.title,
-      uploadDate: item.snippet.publishedAt,
-      channel,
-    }));
+    return searchData.items ? searchData.items.map((item: any) => item.id.videoId) : [];
   });
   
-  const results = await Promise.all(videoPromises);
-  const allVideos = results.flat();
-  allVideos.sort((a, b) => new Date(b.uploadDate).getTime() - new Date(a.uploadDate).getTime());
-  return allVideos;
+  const videoIdArrays = await Promise.all(videoIdPromises);
+  const allVideoIds = videoIdArrays.flat();
+
+  if (allVideoIds.length === 0) return [];
+  
+  const allVideos = await getVideosDetails(allVideoIds, apiKey);
+
+  const channelDetailsMap = new Map<string, Channel>();
+  const channelDetailsPromises = channelIds.map(id => getChannelDetails(id, apiKey));
+  const channelDetailsArray = await Promise.all(channelDetailsPromises);
+  channelDetailsArray.forEach(ch => channelDetailsMap.set(ch.id, ch));
+  
+  const selectableVideos = allVideos.map(video => {
+    const channel = channelDetailsMap.get(video.channelId);
+    if (!channel) return null;
+    return {
+      id: video.id,
+      title: video.title,
+      uploadDate: video.uploadDate,
+      channel,
+    }
+  }).filter(Boolean) as SelectableVideo[];
+
+  selectableVideos.sort((a, b) => new Date(b.uploadDate).getTime() - new Date(a.uploadDate).getTime());
+
+  return selectableVideos;
 }
 
 
