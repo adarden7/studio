@@ -1,7 +1,7 @@
+
 'use client';
 
 import { DayPicker, type DayProps } from 'react-day-picker';
-import { Badge } from '@/components/ui/badge';
 import { isSameDay } from 'date-fns';
 import { cn } from '@/lib/utils';
 import { buttonVariants } from '@/components/ui/button';
@@ -21,49 +21,47 @@ export function MultiSelectCalendar({ selected, onSelect, availableDates, ...pro
 
   const dayIsAvailable = (date: Date) => availableDates.some(d => isSameDay(d, date));
   
-  const DayWithDot = (dayProps: DayProps) => {
+  function DayWithDot(dayProps: DayProps) {
     const isAvailable = dayIsAvailable(dayProps.date);
-    const dayContent = (
-      <>
-        {dayProps.formattedDate}
-        {isAvailable && (
-            <div className="absolute bottom-1.5 left-1/2 -translate-x-1/2 h-1 w-1 rounded-full bg-primary" />
-        )}
-      </>
-    );
-
     return (
-        <div className="relative flex items-center justify-center h-9 w-9">
-            {dayContent}
-        </div>
+      <div
+        className={cn(
+          "relative flex items-center justify-center",
+          buttonVariants({ variant: "ghost" }),
+          "h-9 w-9 p-0 font-normal"
+        )}
+      >
+        <span>{dayProps.date.getDate()}</span>
+        {isAvailable && (
+          <div className="absolute bottom-1.5 left-1/2 -translate-x-1/2 h-1 w-1 rounded-full bg-primary" />
+        )}
+      </div>
     );
-  };
+  }
 
   return (
     <div className="rounded-md border p-2 flex justify-center">
       <DayPicker
         {...props}
         mode="multiple"
-        min={2}
+        min={0}
         selected={selected}
         onSelect={handleSelect}
         modifiers={{
           available: dayIsAvailable,
         }}
         classNames={{
-            day_selected: cn(
-              buttonVariants({ variant: "default" }),
-              "h-9 w-9 p-0 font-normal"
-            ),
-            day: cn(
-              buttonVariants({ variant: "ghost" }),
-              "h-9 w-9 p-0 font-normal"
-            ),
+          day_selected: cn(
+            buttonVariants({ variant: "default" }),
+            "h-9 w-9 p-0 font-normal"
+          ),
+          day: "h-9 w-9 p-0", // remove default hover styles from day
+          day_disabled: "text-muted-foreground/50",
         }}
         components={{
           Day: DayWithDot,
         }}
-        disabled={!dayIsAvailable}
+        disabled={(date) => !dayIsAvailable(date)}
       />
     </div>
   );

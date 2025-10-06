@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
@@ -286,7 +287,7 @@ export default function Home() {
                                 </PopoverContent>
                             </Popover>
                         </div>
-                        {channelIds.length > 1 && (
+                        {uniqueChannels.length > 1 && (
                             <div>
                                 <Label className="text-xs text-muted-foreground">Channels</Label>
                                 <div className="space-y-2 mt-1">
