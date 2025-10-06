@@ -7,7 +7,7 @@ import { Dashboard } from '@/components/dashboard/dashboard';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Sidebar, SidebarContent, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarGroup, SidebarGroupLabel, SidebarSeparator } from '@/components/ui/sidebar';
-import { AreaChart, ListVideo, Music4, Telescope, Filter, X, Music, Layers, ClipboardCheck } from 'lucide-react';
+import { AreaChart, ListVideo, Music4, Telescope, Filter, X, Music, Layers, ClipboardCheck, TrendingUp } from 'lucide-react';
 import { useSidebar } from '@/components/ui/sidebar';
 import { DateRange } from 'react-day-picker';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -44,7 +44,7 @@ const LoadingSkeleton = () => (
   </div>
 );
 
-type AnalysisView = 'all' | 'composition' | 'deep-dive' | 'engagement' | 'song-trends' | 'structure' | 'scorecard';
+type AnalysisView = 'all' | 'composition' | 'deep-dive' | 'engagement' | 'song-trends' | 'structure' | 'scorecard' | 'trends';
 
 export default function Home() {
   const [analysisData, setAnalysisData] = useState<AnalyzedVideo[] | null>(null);
@@ -157,6 +157,9 @@ export default function Home() {
                             <SidebarMenuButton isActive={activeView === 'song-trends'} onClick={() => setActiveView('song-trends')} tooltip={collapsible ? 'Song trends' : undefined}><Music />Song Trends</SidebarMenuButton>
                         </SidebarMenuItem>
                         <SidebarMenuItem>
+                            <SidebarMenuButton isActive={activeView === 'trends'} onClick={() => setActiveView('trends')} tooltip={collapsible ? 'Segment Trends' : undefined}><TrendingUp />Segment Trends</SidebarMenuButton>
+                        </SidebarMenuItem>
+                        <SidebarMenuItem>
                             <SidebarMenuButton isActive={activeView === 'engagement'} onClick={() => setActiveView('engagement')} tooltip={collapsible ? 'Engagement' : undefined}><AreaChart />Engagement</SidebarMenuButton>
                         </SidebarMenuItem>
                     </SidebarGroup>
@@ -251,3 +254,5 @@ export default function Home() {
     </div>
   );
 }
+
+    

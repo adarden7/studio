@@ -14,9 +14,10 @@ import { SidebarTrigger } from '@/components/ui/sidebar';
 import { SongListWidget } from './song-list-widget';
 import { ServiceStructureTable } from './service-structure-table';
 import { FmwScorecardWidget } from './fmw-scorecard-widget';
+import { SegmentTrendChart } from './segment-trend-chart';
 import { Loader2, RefreshCw } from 'lucide-react';
 
-type AnalysisView = 'all' | 'composition' | 'deep-dive' | 'engagement' | 'song-trends' | 'structure' | 'scorecard';
+type AnalysisView = 'all' | 'composition' | 'deep-dive' | 'engagement' | 'song-trends' | 'structure' | 'scorecard' | 'trends';
 
 type DashboardProps = {
   data: AnalyzedVideo[];
@@ -96,6 +97,7 @@ export function Dashboard({ data, activeView }: DashboardProps) {
           {(activeView === 'all' || activeView === 'composition') && primaryChannelId && <ServiceCompositionCharts data={filteredData} primaryChannelId={primaryChannelId} isCompareMode={isCompareMode} />}
           {(activeView === 'all' || activeView === 'structure') && <ServiceStructureTable data={filteredData} />}
           {(activeView === 'all' || activeView === 'deep-dive') && <ContentDeepDiveTable data={filteredData} />}
+          {(activeView === 'all' || activeView === 'trends') && <SegmentTrendChart data={filteredData} />}
           {(activeView === 'all' || activeView === 'song-trends') && <SongListWidget data={filteredData} />}
           {(activeView === 'all' || activeView === 'engagement') && <EngagementChart data={filteredData} isCompareMode={isCompareMode} />}
         </div>
@@ -103,3 +105,5 @@ export function Dashboard({ data, activeView }: DashboardProps) {
     </div>
   );
 }
+
+    
