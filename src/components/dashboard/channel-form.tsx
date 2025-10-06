@@ -18,6 +18,8 @@ import { MultiSelectCalendar } from './multi-select-calendar';
 import Image from 'next/image';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { startOfMonth, subMonths } from 'date-fns';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { Checkbox } from '@/components/ui/checkbox';
 
 const formSchema = z.object({
   apiKey: z.string().min(1, 'Please enter your YouTube API Key.'),
@@ -38,6 +40,7 @@ export function ChannelForm({ onSave, isUpdating, hasExistingData }: ChannelForm
   const [isSearching, setIsSearching] = useState(false);
   const [selectableVideos, setSelectableVideos] = useState<SelectableVideo[]>([]);
   const [selectedDates, setSelectedDates] = useState<Date[]>([]);
+  const [selectedVideoIds, setSelectedVideoIds] = useState<string[]>([]);
   const [videoFilters, setVideoFilters] = useState<VideoFilters>({ eventType: 'completed', videoDuration: 'any' });
   const [numberOfMonths, setNumberOfMonths] = useState(3);
   
@@ -88,6 +91,10 @@ export function ChannelForm({ onSave, isUpdating, hasExistingData }: ChannelForm
     const videos = await getVideosForSelection(channelIds, form.getValues('apiKey'), videoFilters);
     setSelectableVideos(videos);
     
+    // Auto-select all fetched videos initially
+    setSelectedVideoIds(videos.map(v => v.id));
+    
+    // Auto-select all dates where there are videos
     const allVideoDates = videos.map(v => new Date(new Date(v.uploadDate).toDateString()));
     const uniqueDates = Array.from(new Set(allVideoDates.map(d => d.getTime()))).map(t => new Date(t));
     setSelectedDates(uniqueDates);
@@ -101,27 +108,15 @@ export function ChannelForm({ onSave, isUpdating, hasExistingData }: ChannelForm
         handleProceedToVideos();
     }
   }, [videoFilters, setupStep, selectedChannels, handleProceedToVideos]);
-
-  const { videoDates, videosByDate } = useMemo(() => {
-    const dates = selectableVideos.map(v => new Date(new Date(v.uploadDate).toDateString()));
-    const videosMap = new Map<string, SelectableVideo[]>();
-    selectableVideos.forEach(video => {
-        const dateStr = new Date(video.uploadDate).toDateString();
-        if (!videosMap.has(dateStr)) {
-            videosMap.set(dateStr, []);
-        }
-        videosMap.get(dateStr)!.push(video);
-    });
-    return { videoDates: dates, videosByDate: videosMap };
+  
+  const availableVideoDates = useMemo(() => {
+      return selectableVideos.map(v => new Date(new Date(v.uploadDate).toDateString()));
   }, [selectableVideos]);
 
-  const selectedVideoIds = useMemo(() => {
-    return selectedDates.flatMap(date => {
-        const dateStr = date.toDateString();
-        return videosByDate.get(dateStr)?.map(v => v.id) || [];
-    });
-  }, [selectedDates, videosByDate]);
-
+  const videosOnSelectedDates = useMemo(() => {
+    const selectedDateStrs = new Set(selectedDates.map(d => d.toDateString()));
+    return selectableVideos.filter(v => selectedDateStrs.has(new Date(v.uploadDate).toDateString()));
+  }, [selectableVideos, selectedDates]);
 
   function onSubmit() {
     onSave({ videoIds: selectedVideoIds, apiKey: form.getValues('apiKey') });
@@ -130,11 +125,16 @@ export function ChannelForm({ onSave, isUpdating, hasExistingData }: ChannelForm
   const handleBackToChannels = () => {
     setSelectableVideos([]);
     setSelectedDates([]);
+    setSelectedVideoIds([]);
     setSetupStep('channels');
   };
 
+  const handleVideoSelection = (videoId: string, isSelected: boolean) => {
+    setSelectedVideoIds(prev => isSelected ? [...prev, videoId] : prev.filter(id => id !== videoId));
+  };
+
   return (
-    <div className="mx-auto max-w-2xl animate-in fade-in-50 duration-500">
+    <div className="mx-auto max-w-4xl animate-in fade-in-50 duration-500">
       <Card className="bg-card/80">
           <Form {...form}>
             {setupStep === 'channels' ? (
@@ -146,7 +146,7 @@ export function ChannelForm({ onSave, isUpdating, hasExistingData }: ChannelForm
                   </CardDescription>
                 </CardHeader>
                 <CardContent>
-                    <div className="space-y-6">
+                    <div className="space-y-6 max-w-2xl mx-auto">
                       <FormField
                         control={form.control}
                         name="apiKey"
@@ -227,11 +227,11 @@ export function ChannelForm({ onSave, isUpdating, hasExistingData }: ChannelForm
                 <CardHeader>
                     <CardTitle>Step 2: Select Services</CardTitle>
                     <CardDescription>
-                      Choose the dates of services from the last 3 months you want to analyze. All available services on a selected date will be included.
+                      Choose the dates and specific services you want to analyze.
                     </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                  <div className="grid grid-cols-3 gap-4">
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                     <FormItem>
                         <FormLabel>Service Type</FormLabel>
                         <Select value={videoFilters.eventType} onValueChange={(value) => setVideoFilters(f => ({ ...f, eventType: value as VideoFilters['eventType']}))}>
@@ -276,17 +276,47 @@ export function ChannelForm({ onSave, isUpdating, hasExistingData }: ChannelForm
                   </div>
 
                   {isSearching ? (
-                    <div className="flex justify-center items-center h-72">
-                        <Loader2 className="animate-spin" />
+                    <div className="flex justify-center items-center h-96">
+                        <Loader2 className="animate-spin text-primary" size={32} />
                     </div>
                   ) : (
-                    <MultiSelectCalendar
-                        selected={selectedDates}
-                        onSelect={setSelectedDates}
-                        availableDates={videoDates}
-                        month={startOfMonth(subMonths(new Date(), numberOfMonths - 1))}
-                        numberOfMonths={numberOfMonths}
-                    />
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 pt-4">
+                      <MultiSelectCalendar
+                          selected={selectedDates}
+                          onSelect={setSelectedDates}
+                          availableDates={availableVideoDates}
+                          month={startOfMonth(subMonths(new Date(), numberOfMonths - 1))}
+                          numberOfMonths={numberOfMonths}
+                      />
+                      <div className="space-y-3">
+                        <h4 className="font-semibold text-lg">Services on Selected Dates</h4>
+                         <ScrollArea className="h-80 rounded-md border">
+                            <div className="p-4 space-y-3">
+                                {videosOnSelectedDates.length > 0 ? videosOnSelectedDates.map(video => (
+                                    <div key={video.id} className="flex items-start gap-3 rounded-md bg-muted/50 p-3">
+                                        <Checkbox 
+                                            id={`video-${video.id}`} 
+                                            checked={selectedVideoIds.includes(video.id)}
+                                            onCheckedChange={(checked) => handleVideoSelection(video.id, !!checked)}
+                                            className="mt-1"
+                                        />
+                                        <div className="grid gap-1.5 leading-none">
+                                            <label htmlFor={`video-${video.id}`} className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">
+                                              {video.title}
+                                            </label>
+                                            <p className="text-sm text-muted-foreground">{video.channel.name} - {new Date(video.uploadDate).toLocaleDateString()}</p>
+                                        </div>
+                                    </div>
+                                )) : (
+                                    <div className="text-center text-muted-foreground p-8">
+                                        <p>No services found for the selected dates.</p>
+                                        <p className="text-xs mt-2">Try selecting different dates on the calendar.</p>
+                                    </div>
+                                )}
+                            </div>
+                        </ScrollArea>
+                      </div>
+                    </div>
                   )}
                 </CardContent>
                 <CardFooter className="flex justify-between">
@@ -302,3 +332,5 @@ export function ChannelForm({ onSave, isUpdating, hasExistingData }: ChannelForm
     </div>
   );
 }
+
+    

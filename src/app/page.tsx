@@ -124,6 +124,16 @@ export default function Home() {
       return;
     }
 
+    if (videoIds.length === 0) {
+        toast({
+            variant: 'destructive',
+            title: 'No Services Selected',
+            description: 'Please select at least one service to analyze.',
+        });
+        setIsUpdating(false);
+        return;
+    }
+
     try {
       localStorage.setItem('worship-insights-videoIds', JSON.stringify(videoIds));
       localStorage.setItem('worship-insights-apikey', key);
@@ -146,6 +156,7 @@ export default function Home() {
   const handleUpdateChannels = () => {
     setAnalysisData(null);
     setChannelIds([]);
+    setSelectedChannelFilters([]);
     try {
       localStorage.removeItem('worship-insights-videoIds');
       // Intentionally keep API key for user convenience
@@ -158,7 +169,7 @@ export default function Home() {
   
   const uniqueChannels = useMemo(() => {
     if (!analysisData) return [];
-    const seen = new Set();
+    const seen = new Set<string>();
     return analysisData.reduce((acc, video) => {
       if (!seen.has(video.channel.id)) {
         seen.add(video.channel.id);
@@ -194,11 +205,11 @@ export default function Home() {
     return filtered;
   }, [analysisData, dateRange, selectedChannelFilters, uniqueChannels]);
   
-  const handleChannelFilterChange = (channelId: string) => {
+  const handleChannelFilterChange = (channelId: string, isChecked: boolean) => {
     setSelectedChannelFilters(prev => 
-      prev.includes(channelId) 
-        ? prev.filter(id => id !== channelId) 
-        : [...prev, channelId]
+      isChecked 
+        ? [...prev, channelId] 
+        : prev.filter(id => id !== channelId)
     );
   };
   
@@ -296,7 +307,7 @@ export default function Home() {
                                             <Checkbox 
                                                 id={`filter-${channel.id}`} 
                                                 checked={selectedChannelFilters.includes(channel.id)} 
-                                                onCheckedChange={() => handleChannelFilterChange(channel.id)}
+                                                onCheckedChange={(checked) => handleChannelFilterChange(channel.id, !!checked)}
                                             />
                                             <Label htmlFor={`filter-${channel.id}`} className="text-sm font-normal">{channel.name}</Label>
                                         </div>
@@ -321,7 +332,7 @@ export default function Home() {
         {showDashboard && <Nav />}
         <SidebarInset className="flex-1">
           <main className="flex-grow p-4 md:p-8">
-            <div className="mx-auto max-w-7xl">
+            <div className="mx-auto w-full max-w-7xl">
               {isLoading ? (
                 <LoadingSkeleton />
               ) : showDashboard ? (
@@ -336,3 +347,5 @@ export default function Home() {
     </div>
   );
 }
+
+    
