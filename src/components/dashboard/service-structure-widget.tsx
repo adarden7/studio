@@ -9,6 +9,7 @@ import Image from 'next/image';
 import { Clock, Layers } from 'lucide-react';
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis, Tooltip, ResponsiveContainer, Legend } from 'recharts';
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
 type ChartData = {
   name: string;
@@ -136,32 +137,40 @@ export function ServiceStructureWidget({ data, isCompareMode }: { data: Analyzed
                     </AccordionTrigger>
                     <AccordionContent>
                         {video.segments && video.segments.length > 0 ? (
-                            <div className="space-y-3 p-2">
-                                {video.segments.map(segment => {
-                                    const average = averageSegmentDurations[segment.segmentName];
-                                    const variance = average ? (segment.durationInMinutes - average) / average * 100 : 0;
-                                    const varianceColor = variance > 10 ? 'text-destructive' : variance < -10 ? 'text-green-500' : 'text-muted-foreground';
-                                    
-                                    return (
-                                        <div key={segment.segmentName} className="flex items-center justify-between p-3 rounded-lg bg-muted/50">
+                            <div className="p-2">
+                              <Table>
+                                <TableHeader>
+                                  <TableRow>
+                                    <TableHead>Segment</TableHead>
+                                    <TableHead className="text-right">Duration</TableHead>
+                                    <TableHead className="text-right">vs. Average</TableHead>
+                                  </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                  {video.segments.map(segment => {
+                                      const average = averageSegmentDurations[segment.segmentName];
+                                      const variance = average ? (segment.durationInMinutes - average) / average * 100 : 0;
+                                      const varianceColor = variance > 10 ? 'text-destructive' : variance < -10 ? 'text-green-500' : 'text-muted-foreground';
+
+                                      return (
+                                        <TableRow key={segment.segmentName}>
+                                          <TableCell>
                                             <div className="flex items-center gap-3">
-                                                <Layers className="h-5 w-5" style={{ color: getSegmentColor(segment.segmentName) }}/>
-                                                <span className="font-medium">{segment.segmentName}</span>
+                                              <Layers className="h-4 w-4" style={{ color: getSegmentColor(segment.segmentName) }}/>
+                                              <span className="font-medium">{segment.segmentName}</span>
                                             </div>
-                                            <div className="flex items-center gap-4">
-                                                <Badge variant="outline" className="text-sm">
-                                                    <Clock className="h-3 w-3 mr-1.5" />
-                                                    {segment.durationInMinutes} min
-                                                </Badge>
-                                                {average && (
-                                                    <div className={`text-xs font-mono ${varianceColor}`}>
-                                                        {variance > 0 ? '+' : ''}{variance.toFixed(0)}% vs avg
-                                                    </div>
-                                                )}
-                                            </div>
-                                        </div>
-                                    );
-                                })}
+                                          </TableCell>
+                                          <TableCell className="text-right">
+                                            <Badge variant="outline">{segment.durationInMinutes} min</Badge>
+                                          </TableCell>
+                                          <TableCell className={`text-right text-xs font-mono ${varianceColor}`}>
+                                            {average ? `${variance > 0 ? '+' : ''}${variance.toFixed(0)}%` : 'N/A'}
+                                          </TableCell>
+                                        </TableRow>
+                                      );
+                                  })}
+                                </TableBody>
+                              </Table>
                             </div>
                         ) : (
                             <p className="text-muted-foreground text-center p-4">No segment data available for this service. The video description might not contain timestamps.</p>
