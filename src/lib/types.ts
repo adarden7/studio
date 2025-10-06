@@ -46,5 +46,6 @@ export type AnalyzedVideo = RawVideo & AnalysisResult & {
 };
 
 export type VideoFilters = {
-  eventType: 'any' | 'completed' | 'live' | 'upcoming';
+  // No filters are currently defined as the video selection UI has been simplified.
+  // This can be extended in the future.
 };

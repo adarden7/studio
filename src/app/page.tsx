@@ -4,13 +4,12 @@
 import { useState, useEffect, useMemo } from 'react';
 import { getAnalysisData, validateApiKey } from '@/app/actions/dashboard.actions';
 import type { AnalyzedVideo, Channel } from '@/lib/types';
-import { ChannelForm } from '@/components/dashboard/channel-form';
 import { Dashboard } from '@/components/dashboard/dashboard';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Card, CardContent, CardHeader } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { useToast } from '@/hooks/use-toast';
 import { Sidebar, SidebarContent, SidebarHeader, SidebarInset, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarGroup, SidebarGroupLabel, SidebarSeparator } from '@/components/ui/sidebar';
-import { AreaChart, ListVideo, Music4, Telescope, Filter, X, Music, Layers, ClipboardCheck } from 'lucide-react';
+import { AreaChart, ListVideo, Music4, Telescope, Filter, X, Music, Layers, ClipboardCheck, Loader2 } from 'lucide-react';
 import { useSidebar } from '@/components/ui/sidebar';
 import { DateRange } from 'react-day-picker';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -18,6 +17,8 @@ import { Button } from '@/components/ui/button';
 import { Calendar } from '@/components/ui/calendar';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 
 const LoadingSkeleton = () => (
   <div className="space-y-8">
@@ -46,8 +47,81 @@ const LoadingSkeleton = () => (
   </div>
 );
 
-type AnalysisView = 'all' | 'composition' | 'deep-dive' | 'engagement' | 'song-trends' | 'structure' | 'scorecard';
+const InitialSetupForm = ({ onSave, isUpdating }: { onSave: (values: { videoIds: string[], apiKey: string }) => void, isUpdating: boolean }) => {
+    const [apiKey, setApiKey] = useState('');
+    const [videoIds, setVideoIds] = useState('');
 
+    useEffect(() => {
+        const savedApiKey = localStorage.getItem('worship-insights-apikey');
+        if (savedApiKey) {
+            setApiKey(savedApiKey);
+        }
+        const savedVideoIds = localStorage.getItem('worship-insights-videoIds');
+        if (savedVideoIds) {
+            try {
+                const ids = JSON.parse(savedVideoIds);
+                if(Array.isArray(ids)) {
+                    setVideoIds(ids.join(', '));
+                }
+            } catch (e) {
+                console.error("Could not parse video IDs from local storage", e);
+            }
+        }
+    }, []);
+
+    const handleSubmit = (e: React.FormEvent) => {
+        e.preventDefault();
+        const videoIdArray = videoIds.split(',').map(id => id.trim()).filter(id => id);
+        onSave({ videoIds: videoIdArray, apiKey });
+    }
+
+    return (
+        <div className="mx-auto max-w-2xl animate-in fade-in-50 duration-500">
+            <form onSubmit={handleSubmit}>
+                <Card className="bg-card/80">
+                    <CardHeader>
+                        <CardTitle>Worship Insights Setup</CardTitle>
+                        <CardDescription>
+                            Enter your YouTube API key and the video IDs you want to analyze.
+                        </CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-6">
+                        <div>
+                           <Label htmlFor="apiKey">YouTube API Key</Label>
+                            <Input
+                                id="apiKey"
+                                type="password"
+                                placeholder="Enter your YouTube Data API Key"
+                                value={apiKey}
+                                onChange={(e) => setApiKey(e.target.value)}
+                                required
+                            />
+                        </div>
+                         <div>
+                           <Label htmlFor="videoIds">Video IDs</Label>
+                            <Textarea
+                                id="videoIds"
+                                placeholder="Enter comma-separated YouTube video IDs, e.g., dQ_dI_F3b3k, 9bZkp7q19f0"
+                                value={videoIds}
+                                onChange={(e) => setVideoIds(e.target.value)}
+                                required
+                                rows={5}
+                            />
+                            <p className="text-sm text-muted-foreground mt-2">Enter the IDs of the YouTube videos you want to analyze, separated by commas.</p>
+                        </div>
+                    </CardContent>
+                    <CardFooter className="flex justify-end">
+                        <Button type="submit" disabled={isUpdating}>
+                            {isUpdating ? <Loader2 className="animate-spin" /> : 'Analyze Videos'}
+                        </Button>
+                    </CardFooter>
+                </Card>
+            </form>
+        </div>
+    );
+}
+
+type AnalysisView = 'all' | 'composition' | 'deep-dive' | 'engagement' | 'song-trends' | 'structure' | 'scorecard';
 
 export default function Home() {
   const [channelIds, setChannelIds] = useState<string[]>([]);
@@ -124,8 +198,8 @@ export default function Home() {
     if (videoIds.length === 0) {
         toast({
             variant: 'destructive',
-            title: 'No Services Selected',
-            description: 'Please select at least one service to analyze.',
+            title: 'No Video IDs Provided',
+            description: 'Please enter at least one video ID to analyze.',
         });
         setIsUpdating(false);
         return;
@@ -335,7 +409,7 @@ export default function Home() {
               ) : showDashboard ? (
                 <Dashboard data={filteredData} onUpdateChannels={handleUpdateChannels} activeView={activeView} />
               ) : (
-                <ChannelForm onSave={handleSave} isUpdating={isUpdating} hasExistingData={!!analysisData && analysisData.length > 0} />
+                <InitialSetupForm onSave={handleSave} isUpdating={isUpdating} />
               )}
             </div>
           </main>
@@ -344,5 +418,3 @@ export default function Home() {
     </div>
   );
 }
-
-    
