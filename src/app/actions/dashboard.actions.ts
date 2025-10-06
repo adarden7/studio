@@ -1,6 +1,6 @@
 'use server';
 
-import type { AnalyzedVideo, RawVideo, Channel } from '@/lib/types';
+import type { AnalyzedVideo, RawVideo, Channel, SelectableVideo } from '@/lib/types';
 import { analyzeVideoContent } from '@/ai/flows/analyze-video-content';
 import { findChannelWebsite } from '@/ai/flows/find-channel-website';
 import { analyzeServiceSegments } from '@/ai/flows/analyze-service-segments';
@@ -84,39 +84,36 @@ async function getChannelDetails(channelId: string, apiKey: string): Promise<Cha
 }
 
 
-async function getLatestVideosForChannel(channelId: string, apiKey: string, maxResults = 10): Promise<RawVideo[]> {
-  // First, find the uploads playlist ID for the channel
-  const channelResponse = await fetch(`${YOUTUBE_API_URL}/channels?part=contentDetails&id=${channelId}&key=${apiKey}`);
-  const channelData = await channelResponse.json();
-  if (!channelData.items || channelData.items.length === 0) {
-    console.warn(`No channel data found for ${channelId}`);
-    return [];
-  }
-  const uploadsPlaylistId = channelData.items[0].contentDetails?.relatedPlaylists?.uploads;
+export async function getVideosForSelection(channelIds: string[], apiKey: string): Promise<SelectableVideo[]> {
+  const threeMonthsAgo = new Date();
+  threeMonthsAgo.setMonth(threeMonthsAgo.getMonth() - 3);
+  const publishedAfter = threeMonthsAgo.toISOString();
 
-  if (!uploadsPlaylistId) {
-    console.log(`No uploads playlist for ${channelId}, falling back to search.`);
-    // Fallback for channels that might not have a public uploads playlist in contentDetails
-    // by searching for their latest videos.
-    const searchResponse = await fetch(`${YOUTUBE_API_URL}/search?part=snippet&channelId=${channelId}&order=date&type=video&maxResults=${maxResults}&key=${apiKey}`);
+  const videoPromises = channelIds.map(async (channelId) => {
+    const searchResponse = await fetch(`${YOUTUBE_API_URL}/search?part=snippet&channelId=${channelId}&order=date&type=video&maxResults=50&publishedAfter=${publishedAfter}&key=${apiKey}`);
     const searchData = await searchResponse.json();
-    const videoIds = searchData.items?.map((item: any) => item.id.videoId).join(',');
-    if (!videoIds) return [];
-    return getVideosDetails(videoIds, apiKey);
-  }
 
-  // Then, get the latest videos from the uploads playlist
-  const playlistResponse = await fetch(`${YOUTUBE_API_URL}/playlistItems?part=snippet&playlistId=${uploadsPlaylistId}&maxResults=${maxResults}&key=${apiKey}`);
-  const playlistData = await playlistResponse.json();
-  const videoIds = playlistData.items?.map((item: any) => item.snippet.resourceId.videoId).join(',');
+    if (!searchData.items) return [];
 
-  if (!videoIds) return [];
+    const channel = await getChannelDetails(channelId, apiKey);
 
-  return getVideosDetails(videoIds, apiKey);
+    return searchData.items.map((item: any) => ({
+      id: item.id.videoId,
+      title: item.snippet.title,
+      uploadDate: item.snippet.publishedAt,
+      channel,
+    }));
+  });
+  
+  const results = await Promise.all(videoPromises);
+  const allVideos = results.flat();
+  allVideos.sort((a, b) => new Date(b.uploadDate).getTime() - new Date(a.uploadDate).getTime());
+  return allVideos;
 }
 
-async function getVideosDetails(videoIds: string, apiKey: string): Promise<RawVideo[]> {
-    const videoResponse = await fetch(`${YOUTUBE_API_URL}/videos?part=snippet,statistics,contentDetails&id=${videoIds}&key=${apiKey}`);
+
+async function getVideosDetails(videoIds: string[], apiKey: string): Promise<RawVideo[]> {
+    const videoResponse = await fetch(`${YOUTUBE_API_URL}/videos?part=snippet,statistics,contentDetails&id=${videoIds.join(',')}&key=${apiKey}`);
     const videoData = await videoResponse.json();
     
     return videoData.items?.map((item: any) => ({
@@ -127,69 +124,64 @@ async function getVideosDetails(videoIds: string, apiKey: string): Promise<RawVi
       viewCount: parseInt(item.statistics?.viewCount, 10) || 0,
       commentCount: parseInt(item.statistics?.commentCount, 10) || 0,
       duration: item.contentDetails?.duration,
+      channelId: item.snippet.channelId,
     })) || [];
 }
 
 
-export async function getAnalysisData(channelIds: string[], apiKey: string): Promise<AnalyzedVideo[]> {
+export async function getAnalysisData(videoIds: string[], apiKey: string): Promise<AnalyzedVideo[]> {
   if (!apiKey) {
     console.error('YouTube API key is not configured.');
     return [];
   }
 
-  if (!channelIds || channelIds.length === 0) {
+  if (!videoIds || videoIds.length === 0) {
     return [];
   }
   
   try {
-    const videoPromises = channelIds.map(async (id) => {
-      try {
-        const [channel, videos] = await Promise.all([
-          getChannelDetails(id, apiKey),
-          getLatestVideosForChannel(id, apiKey, 10)
-        ]);
+    const allVideos = await getVideosDetails(videoIds, apiKey);
+    if (!allVideos || allVideos.length === 0) return [];
+    
+    const allChannelIds = [...new Set(allVideos.map(v => v.channelId))];
+    
+    const channelDetailsMap = new Map<string, Channel>();
+    const channelDetailsPromises = allChannelIds.map(id => getChannelDetails(id, apiKey));
+    const channelDetailsArray = await Promise.all(channelDetailsPromises);
+    channelDetailsArray.forEach(ch => channelDetailsMap.set(ch.id, ch));
 
-        if (!videos || videos.length === 0) {
-          return [];
-        }
+    const analysisPromises = allVideos.map(video => {
+      const channel = channelDetailsMap.get(video.channelId);
+      if (!channel) return Promise.resolve(null);
 
-        const analysisPromises = videos.map(video =>
-          Promise.all([
-            analyzeVideoContent({ title: video.title, description: video.description }),
-            analyzeServiceSegments({ videoDescription: video.description, videoDuration: video.duration || '' }),
-            analyzeValueAlignment({ videoDescription: video.description }),
-          ]).then(([contentAnalysis, segmentAnalysis, valueAlignment]) =>
-            analyzeThematicCoherence({ sermonTheme: contentAnalysis.thematicConsistency, songList: contentAnalysis.keySongHymnList })
-            .then(coherenceAnalysis => {
-              const uploadDate = new Date(video.uploadDate);
-              const daysSinceUpload = Math.floor((new Date().getTime() - uploadDate.getTime()) / (1000 * 3600 * 24));
-              
-              return {
-                ...video,
-                ...contentAnalysis,
-                ...segmentAnalysis,
-                ...valueAlignment,
-                ...coherenceAnalysis,
-                channel,
-                daysSinceUpload,
-              };
-            })
-          )
-        );
-        return Promise.all(analysisPromises);
-      } catch (error) {
-        console.error(`Error processing channel ${id}:`, error);
-        return []; // Return empty array for the failed channel
-      }
+      return Promise.all([
+        analyzeVideoContent({ title: video.title, description: video.description }),
+        analyzeServiceSegments({ videoDescription: video.description, videoDuration: video.duration || '' }),
+        analyzeValueAlignment({ videoDescription: video.description }),
+      ]).then(([contentAnalysis, segmentAnalysis, valueAlignment]) =>
+        analyzeThematicCoherence({ sermonTheme: contentAnalysis.thematicConsistency, songList: contentAnalysis.keySongHymnList })
+        .then(coherenceAnalysis => {
+          const uploadDate = new Date(video.uploadDate);
+          const daysSinceUpload = Math.floor((new Date().getTime() - uploadDate.getTime()) / (1000 * 3600 * 24));
+          
+          return {
+            ...video,
+            ...contentAnalysis,
+            ...segmentAnalysis,
+            ...valueAlignment,
+            ...coherenceAnalysis,
+            channel,
+            daysSinceUpload,
+          };
+        })
+      )
     });
-
-    const results = await Promise.all(videoPromises);
-    return results.flat();
+    
+    const results = await Promise.all(analysisPromises);
+    return results.filter(Boolean) as AnalyzedVideo[];
 
   } catch (error) {
     console.error("Error fetching or analyzing YouTube data:", error);
-    // In case of a major error, return an empty array
-    // to prevent the application from crashing.
     return [];
   }
 }

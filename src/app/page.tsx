@@ -12,7 +12,6 @@ import { Sidebar, SidebarContent, SidebarHeader, SidebarInset, SidebarMenu, Side
 import { AreaChart, ListVideo, Music4, Telescope, Filter, X, Music, Layers, ClipboardCheck } from 'lucide-react';
 import { useSidebar } from '@/components/ui/sidebar';
 import { DateRange } from 'react-day-picker';
-import { addDays } from 'date-fns';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Button } from '@/components/ui/button';
 import { Calendar } from '@/components/ui/calendar';
@@ -65,19 +64,20 @@ export default function Home() {
 
   useEffect(() => {
     try {
-      const savedChannels = localStorage.getItem('worship-insights-channels');
+      const savedVideoIds = localStorage.getItem('worship-insights-videoIds');
       const savedApiKey = localStorage.getItem('worship-insights-apikey');
       
-      const ids = savedChannels ? JSON.parse(savedChannels) : [];
+      const ids = savedVideoIds ? JSON.parse(savedVideoIds) : [];
       
       if (savedApiKey) {
         setApiKey(savedApiKey);
       }
 
       if (ids && ids.length > 0 && savedApiKey) {
-        setChannelIds(ids);
-        setSelectedChannelFilters(ids);
-        handleFetchData(ids, savedApiKey);
+        // We need to re-fetch channel IDs for the filter UI.
+        // This is a bit inefficient. A better approach might be to save channel info too.
+        // For now, let's just fetch the data and then derive the channels.
+        handleFetchData(ids, savedApiKey, true);
       } else {
         setIsLoading(false);
       }
@@ -86,20 +86,31 @@ export default function Home() {
       setIsLoading(false);
     }
   }, []);
+  
+  useEffect(() => {
+    // When analysisData is loaded or changed, update the channelIds and selectedChannelFilters
+    if (analysisData) {
+      const uniqueIds = [...new Set(analysisData.map(d => d.channel.id))];
+      setChannelIds(uniqueIds);
+      if(selectedChannelFilters.length === 0) {
+        setSelectedChannelFilters(uniqueIds);
+      }
+    }
+  }, [analysisData, selectedChannelFilters.length]);
 
-  const handleFetchData = async (ids: string[], key: string) => {
+  const handleFetchData = async (videoIds: string[], key: string, isInitialLoad = false) => {
     if (!key) {
-      setIsLoading(false);
+      if (!isInitialLoad) setIsLoading(false);
       return;
     }
     setIsUpdating(true);
-    const data = await getAnalysisData(ids, key);
+    const data = await getAnalysisData(videoIds, key);
     setAnalysisData(data);
     setIsLoading(false);
     setIsUpdating(false);
   };
 
-  const handleSave = async ({ channelIds: ids, apiKey: key }: { channelIds: string[], apiKey: string }) => {
+  const handleSave = async ({ videoIds, apiKey: key }: { videoIds: string[], apiKey: string }) => {
     setIsUpdating(true);
     const validation = await validateApiKey(key);
     if (!validation.isValid) {
@@ -113,14 +124,13 @@ export default function Home() {
     }
 
     try {
-      // Always store as an array, even if it's just one.
-      localStorage.setItem('worship-insights-channels', JSON.stringify(ids));
+      localStorage.setItem('worship-insights-videoIds', JSON.stringify(videoIds));
       localStorage.setItem('worship-insights-apikey', key);
-      setChannelIds(ids);
-      setSelectedChannelFilters(ids);
+      
       setAnalysisData(null);
+      setSelectedChannelFilters([]); // Reset filters
       setIsLoading(true); // Show loading skeleton while fetching new data
-      await handleFetchData(ids, key);
+      await handleFetchData(videoIds, key);
     } catch (error) {
       console.error("Failed to save to localStorage", error);
       toast({
@@ -135,9 +145,9 @@ export default function Home() {
   const handleUpdateChannels = () => {
     setAnalysisData(null);
     setChannelIds([]);
-    // Keep API key in state and local storage
     try {
-      localStorage.removeItem('worship-insights-channels');
+      localStorage.removeItem('worship-insights-videoIds');
+      // Intentionally keep API key for user convenience
     } catch (error) {
       console.error("Failed to remove from localStorage", error);
     }
@@ -316,7 +326,7 @@ export default function Home() {
               ) : showDashboard ? (
                 <Dashboard data={filteredData} onUpdateChannels={handleUpdateChannels} activeView={activeView} />
               ) : (
-                <ChannelForm onSave={handleSave} isUpdating={isUpdating} />
+                <ChannelForm onSave={handleSave} isUpdating={isUpdating} hasExistingData={!!analysisData && analysisData.length > 0} />
               )}
             </div>
           </main>

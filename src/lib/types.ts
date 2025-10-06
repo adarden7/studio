@@ -13,6 +13,14 @@ export type RawVideo = {
   commentCount: number;
   uploadDate: string; // ISO 8601 format
   duration?: string; // ISO 8601 format
+  channelId: string;
+};
+
+export type SelectableVideo = {
+  id: string;
+  title: string;
+  uploadDate: string;
+  channel: Channel;
 };
 
 export type ServiceSegment = {
