@@ -1,19 +1,18 @@
-
 'use client';
 
 import { useMemo, useState } from 'react';
-import { LineChart, Line, CartesianGrid, XAxis, YAxis, Tooltip, Legend, ResponsiveContainer } from 'recharts';
+import { ComposedChart, Bar, Line, CartesianGrid, XAxis, YAxis, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import type { AnalyzedVideo } from '@/lib/types';
 import { getWeek, startOfWeek, format } from 'date-fns';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
-import { cn } from '@/lib/utils';
 
 type WeeklySegmentData = {
   week: string;
   weekLabel: string;
+  totalDuration: number;
   [key: string]: number | string; // segmentName: average duration
 };
 
@@ -32,6 +31,7 @@ export function SegmentTrendChart({ data }: { data: AnalyzedVideo[] }) {
 
   const chartData = useMemo(() => {
     const weeklyTotals: { [weekKey: string]: { [segmentName: string]: { total: number; count: number } } } = {};
+    const weeklyTotalDurations: { [weekKey: string]: { total: number; count: number } } = {};
     const weekLabels: { [weekKey: string]: string } = {};
 
     data.forEach(video => {
@@ -47,9 +47,13 @@ export function SegmentTrendChart({ data }: { data: AnalyzedVideo[] }) {
         weekLabels[weekKey] = format(weekStart, 'MMM d');
       }
       
-      if (!weeklyTotals[weekKey]) {
-        weeklyTotals[weekKey] = {};
-      }
+      if (!weeklyTotals[weekKey]) weeklyTotals[weekKey] = {};
+      if (!weeklyTotalDurations[weekKey]) weeklyTotalDurations[weekKey] = { total: 0, count: 0 };
+      
+      const videoTotalDuration = video.segments.reduce((acc, seg) => acc + seg.durationInMinutes, 0);
+      weeklyTotalDurations[weekKey].total += videoTotalDuration;
+      weeklyTotalDurations[weekKey].count += 1;
+
 
       video.segments.forEach(segment => {
         if (!weeklyTotals[weekKey][segment.segmentName]) {
@@ -66,6 +70,7 @@ export function SegmentTrendChart({ data }: { data: AnalyzedVideo[] }) {
       const weeklyAverages: WeeklySegmentData = {
         week: weekKey,
         weekLabel: weekLabels[weekKey],
+        totalDuration: weeklyTotalDurations[weekKey].total / weeklyTotalDurations[weekKey].count,
       };
       for (const segmentName of allSegmentNames) {
         if (weeklyTotals[weekKey][segmentName]) {
@@ -97,20 +102,26 @@ export function SegmentTrendChart({ data }: { data: AnalyzedVideo[] }) {
   ];
 
   const chartConfig = useMemo(() => {
-    return selectedSegments.reduce((acc, name, index) => {
-        acc[name] = {
+    const config: any = {
+      totalDuration: {
+        label: 'Total Time',
+        color: 'hsl(var(--foreground))',
+      },
+    };
+    selectedSegments.forEach((name, index) => {
+        config[name] = {
             label: name,
             color: chartColors[index % chartColors.length],
         };
-        return acc;
-    }, {} as any);
+    });
+    return config;
   }, [selectedSegments]);
 
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Segment Duration Trends</CardTitle>
+        <CardTitle>Segment Duration Analysis</CardTitle>
         <CardDescription>
           Average duration (in minutes) of service segments over time. Select segments below to compare.
         </CardDescription>
@@ -131,7 +142,7 @@ export function SegmentTrendChart({ data }: { data: AnalyzedVideo[] }) {
             ))}
         </div>
         <ChartContainer config={chartConfig} className="min-h-[300px] w-full">
-          <LineChart
+          <ComposedChart
             data={chartData}
             margin={{ top: 5, right: 20, left: -10, bottom: 5 }}
             accessibilityLayer
@@ -154,20 +165,24 @@ export function SegmentTrendChart({ data }: { data: AnalyzedVideo[] }) {
             <Tooltip content={<ChartTooltipContent indicator="dot" />} />
             <Legend />
             {selectedSegments.map((name) => (
-                <Line
+                <Bar
                     key={name}
                     dataKey={name}
-                    type="monotone"
-                    stroke={`var(--color-${name})`}
-                    strokeWidth={2}
-                    dot={false}
+                    stackId="a"
+                    fill={`var(--color-${name})`}
+                    radius={[4, 4, 0, 0]}
                 />
             ))}
-          </LineChart>
+            <Line
+                dataKey="totalDuration"
+                type="monotone"
+                stroke="var(--color-totalDuration)"
+                strokeWidth={2}
+                dot={false}
+            />
+          </ComposedChart>
         </ChartContainer>
       </CardContent>
     </Card>
   );
 }
-
-    
