@@ -24,13 +24,15 @@ export async function validateApiKey(apiKey: string): Promise<{isValid: boolean,
     
     if (data.error) {
       let message = data.error.message || 'Invalid API Key.';
-      if (data.error.status === 'PERMISSION_DENIED') {
-          message += ' Please ensure the YouTube Data API v3 is enabled in your Google Cloud project and that your API key has the correct permissions.';
+      if (data.error.code === 403 || data.error.status === 'PERMISSION_DENIED') {
+          message = 'API key is valid, but is restricted. Please ensure it can be used from this website and that the YouTube Data API v3 is enabled.';
+      } else if (data.error.message.includes('API key not valid')) {
+          message = 'The provided API key is not valid. Please check the key and try again.';
       }
       return { isValid: false, message: message };
     }
 
-    return { isValid: false, message: 'Could not validate API key.' };
+    return { isValid: false, message: 'Could not validate API key. The key might be invalid or restricted.' };
   } catch (error) {
     console.error("API key validation error:", error);
     return { isValid: false, message: 'An unexpected error occurred during validation.' };
