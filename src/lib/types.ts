@@ -43,3 +43,8 @@ export type AnalyzedVideo = RawVideo & AnalysisResult & {
   channel: Channel;
   daysSinceUpload: number;
 };
+
+export type VideoFilters = {
+  eventType: 'any' | 'completed' | 'live' | 'upcoming';
+  videoDuration: 'any' | 'long' | 'medium' | 'short';
+}

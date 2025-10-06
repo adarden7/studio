@@ -1,6 +1,6 @@
 'use server';
 
-import type { AnalyzedVideo, RawVideo, Channel, SelectableVideo } from '@/lib/types';
+import type { AnalyzedVideo, RawVideo, Channel, SelectableVideo, VideoFilters } from '@/lib/types';
 import { analyzeVideoContent } from '@/ai/flows/analyze-video-content';
 import { findChannelWebsite } from '@/ai/flows/find-channel-website';
 import { analyzeServiceSegments } from '@/ai/flows/analyze-service-segments';
@@ -84,13 +84,21 @@ async function getChannelDetails(channelId: string, apiKey: string): Promise<Cha
 }
 
 
-export async function getVideosForSelection(channelIds: string[], apiKey: string): Promise<SelectableVideo[]> {
+export async function getVideosForSelection(channelIds: string[], apiKey: string, filters: VideoFilters): Promise<SelectableVideo[]> {
   const threeMonthsAgo = new Date();
   threeMonthsAgo.setMonth(threeMonthsAgo.getMonth() - 3);
   const publishedAfter = threeMonthsAgo.toISOString();
 
   const videoPromises = channelIds.map(async (channelId) => {
-    const searchResponse = await fetch(`${YOUTUBE_API_URL}/search?part=snippet&channelId=${channelId}&order=date&type=video&maxResults=50&publishedAfter=${publishedAfter}&key=${apiKey}`);
+    let url = `${YOUTUBE_API_URL}/search?part=snippet&channelId=${channelId}&order=date&type=video&maxResults=50&publishedAfter=${publishedAfter}&key=${apiKey}`;
+    if (filters.eventType && filters.eventType !== 'any') {
+      url += `&eventType=${filters.eventType}`;
+    }
+    if (filters.videoDuration && filters.videoDuration !== 'any') {
+      url += `&videoDuration=${filters.videoDuration}`;
+    }
+
+    const searchResponse = await fetch(url);
     const searchData = await searchResponse.json();
 
     if (!searchData.items) return [];

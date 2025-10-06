@@ -7,14 +7,15 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, FormDescription } from '@/components/ui/form';
-import { Loader2, X, Plus, Search, ArrowRight } from 'lucide-react';
+import { Loader2, X, Search, ArrowRight } from 'lucide-react';
 import { useEffect, useState, useCallback } from 'react';
 import { searchForChannels, getVideosForSelection } from '@/app/actions/dashboard.actions';
 import { useDebounce } from '@/hooks/use-debounce';
-import type { Channel, SelectableVideo } from '@/lib/types';
+import type { Channel, SelectableVideo, VideoFilters } from '@/lib/types';
 import { ChannelSearchResults } from './channel-search-results';
 import { VideoSelection } from './video-selection';
 import Image from 'next/image';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 const formSchema = z.object({
   apiKey: z.string().min(1, 'Please enter your YouTube API Key.'),
@@ -35,6 +36,7 @@ export function ChannelForm({ onSave, isUpdating, hasExistingData }: ChannelForm
   const [isSearching, setIsSearching] = useState(false);
   const [selectableVideos, setSelectableVideos] = useState<SelectableVideo[]>([]);
   const [selectedVideoIds, setSelectedVideoIds] = useState<string[]>([]);
+  const [videoFilters, setVideoFilters] = useState<VideoFilters>({ eventType: 'completed', videoDuration: 'any' });
   
   const debouncedSearchQuery = useDebounce(searchQuery, 300);
 
@@ -80,12 +82,20 @@ export function ChannelForm({ onSave, isUpdating, hasExistingData }: ChannelForm
   const handleProceedToVideos = async () => {
     setIsSearching(true);
     const channelIds = selectedChannels.map(c => c.id);
-    const videos = await getVideosForSelection(channelIds, form.getValues('apiKey'));
+    const videos = await getVideosForSelection(channelIds, form.getValues('apiKey'), videoFilters);
     setSelectableVideos(videos);
     setSelectedVideoIds(videos.map(v => v.id)); // Select all by default
     setSetupStep('videos');
     setIsSearching(false);
   };
+  
+  useEffect(() => {
+    if (setupStep === 'videos' && selectedChannels.length > 0) {
+        handleProceedToVideos();
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [videoFilters, setupStep]);
+
 
   function onSubmit() {
     onSave({ videoIds: selectedVideoIds, apiKey: form.getValues('apiKey') });
@@ -197,12 +207,49 @@ export function ChannelForm({ onSave, isUpdating, hasExistingData }: ChannelForm
                   Choose the services from the last 3 months you want to analyze. By default, all are selected.
                 </CardDescription>
             </CardHeader>
-            <CardContent>
-              <VideoSelection 
-                videos={selectableVideos}
-                selectedIds={selectedVideoIds}
-                setSelectedIds={setSelectedVideoIds}
-              />
+            <CardContent className="space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                <FormItem>
+                    <FormLabel>Service Type</FormLabel>
+                    <Select value={videoFilters.eventType} onValueChange={(value) => setVideoFilters(f => ({ ...f, eventType: value as VideoFilters['eventType']}))}>
+                        <SelectTrigger>
+                            <SelectValue placeholder="Select service type" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="completed">Past Services</SelectItem>
+                            <SelectItem value="live">Live Now</SelectItem>
+                            <SelectItem value="upcoming">Upcoming</SelectItem>
+                            <SelectItem value="any">Any</SelectItem>
+                        </SelectContent>
+                    </Select>
+                </FormItem>
+                 <FormItem>
+                    <FormLabel>Duration</FormLabel>
+                    <Select value={videoFilters.videoDuration} onValueChange={(value) => setVideoFilters(f => ({ ...f, videoDuration: value as VideoFilters['videoDuration']}))}>
+                        <SelectTrigger>
+                            <SelectValue placeholder="Select duration" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="any">Any</SelectItem>
+                            <SelectItem value="short">Short (&lt; 4 min)</SelectItem>
+                            <SelectItem value="medium">Medium (4-20 min)</SelectItem>
+                            <SelectItem value="long">Long (&gt; 20 min)</SelectItem>
+                        </SelectContent>
+                    </Select>
+                </FormItem>
+              </div>
+
+              {isSearching ? (
+                <div className="flex justify-center items-center h-72">
+                    <Loader2 className="animate-spin" />
+                </div>
+              ) : (
+                <VideoSelection 
+                    videos={selectableVideos}
+                    selectedIds={selectedVideoIds}
+                    setSelectedIds={setSelectedVideoIds}
+                />
+              )}
             </CardContent>
             <CardFooter className="flex justify-between">
               <Button variant="outline" onClick={handleBackToChannels}>Back</Button>
