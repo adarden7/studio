@@ -12,14 +12,6 @@ type MultiSelectCalendarProps = {
   availableDates: Date[];
 } & Omit<React.ComponentProps<typeof DayPicker>, 'onSelect' | 'selected' | 'mode'>;
 
-function DayWithDot(props: DayProps) {
-  return (
-    <div className="relative">
-      <DayPicker.Day {...props} />
-      <div className="absolute bottom-1.5 left-1/2 -translate-x-1/2 h-1 w-1 rounded-full bg-primary" />
-    </div>
-  );
-}
 
 export function MultiSelectCalendar({ selected, onSelect, availableDates, ...props }: MultiSelectCalendarProps) {
   
@@ -28,6 +20,24 @@ export function MultiSelectCalendar({ selected, onSelect, availableDates, ...pro
   };
 
   const dayIsAvailable = (date: Date) => availableDates.some(d => isSameDay(d, date));
+  
+  const DayWithDot = (dayProps: DayProps) => {
+    const isAvailable = dayIsAvailable(dayProps.date);
+    const dayContent = (
+      <>
+        {dayProps.formattedDate}
+        {isAvailable && (
+            <div className="absolute bottom-1.5 left-1/2 -translate-x-1/2 h-1 w-1 rounded-full bg-primary" />
+        )}
+      </>
+    );
+
+    return (
+        <div className="relative flex items-center justify-center h-9 w-9">
+            {dayContent}
+        </div>
+    );
+  };
 
   return (
     <div className="rounded-md border p-2 flex justify-center">
@@ -51,13 +61,9 @@ export function MultiSelectCalendar({ selected, onSelect, availableDates, ...pro
             ),
         }}
         components={{
-          Day: (dayProps) => {
-            if (dayIsAvailable(dayProps.date)) {
-              return <DayWithDot {...dayProps} />;
-            }
-            return <DayPicker.Day {...dayProps} />;
-          },
+          Day: DayWithDot,
         }}
+        disabled={!dayIsAvailable}
       />
     </div>
   );
