@@ -130,9 +130,20 @@ export function ContentDeepDiveTable({ data }: { data: AnalyzedVideo[] }) {
                       <TableCell key={`${channel.id}-${weekKey}`}>
                         {service ? (
                           <div className="space-y-1 text-xs">
-                            <p className="font-semibold">{service.title}</p>
                             <p><span className="text-muted-foreground">Theme:</span> {service.thematicConsistency}</p>
                             <p><span className="text-muted-foreground">Songs:</span> {service.estimatedNumberOfSongs}</p>
+                             {service.segments && service.segments.length > 0 && (
+                                <div className="pt-1">
+                                    <p className="text-muted-foreground">Structure:</p>
+                                    <ul className="list-disc pl-4">
+                                        {service.segments.map((segment, index) => (
+                                            <li key={index}>
+                                                {segment.segmentName}: {segment.durationInMinutes}m
+                                            </li>
+                                        ))}
+                                    </ul>
+                                </div>
+                            )}
                           </div>
                         ) : (
                           <p className="text-xs text-muted-foreground text-center">No service</p>
