@@ -144,39 +144,44 @@ export async function getAnalysisData(channelIds: string[], apiKey: string): Pro
   
   try {
     const videoPromises = channelIds.map(async (id) => {
-      const [channel, videos] = await Promise.all([
-        getChannelDetails(id, apiKey),
-        getLatestVideosForChannel(id, apiKey, 10)
-      ]);
+      try {
+        const [channel, videos] = await Promise.all([
+          getChannelDetails(id, apiKey),
+          getLatestVideosForChannel(id, apiKey, 10)
+        ]);
 
-      if (!videos || videos.length === 0) {
-        return [];
+        if (!videos || videos.length === 0) {
+          return [];
+        }
+
+        const analysisPromises = videos.map(video =>
+          Promise.all([
+            analyzeVideoContent({ title: video.title, description: video.description }),
+            analyzeServiceSegments({ videoDescription: video.description, videoDuration: video.duration || '' }),
+            analyzeValueAlignment({ videoDescription: video.description }),
+          ]).then(([contentAnalysis, segmentAnalysis, valueAlignment]) =>
+            analyzeThematicCoherence({ sermonTheme: contentAnalysis.thematicConsistency, songList: contentAnalysis.keySongHymnList })
+            .then(coherenceAnalysis => {
+              const uploadDate = new Date(video.uploadDate);
+              const daysSinceUpload = Math.floor((new Date().getTime() - uploadDate.getTime()) / (1000 * 3600 * 24));
+              
+              return {
+                ...video,
+                ...contentAnalysis,
+                ...segmentAnalysis,
+                ...valueAlignment,
+                ...coherenceAnalysis,
+                channel,
+                daysSinceUpload,
+              };
+            })
+          )
+        );
+        return Promise.all(analysisPromises);
+      } catch (error) {
+        console.error(`Error processing channel ${id}:`, error);
+        return []; // Return empty array for the failed channel
       }
-
-      const analysisPromises = videos.map(video =>
-        Promise.all([
-          analyzeVideoContent({ title: video.title, description: video.description }),
-          analyzeServiceSegments({ videoDescription: video.description, videoDuration: video.duration || '' }),
-          analyzeValueAlignment({ videoDescription: video.description }),
-        ]).then(([contentAnalysis, segmentAnalysis, valueAlignment]) =>
-          analyzeThematicCoherence({ sermonTheme: contentAnalysis.thematicConsistency, songList: contentAnalysis.keySongHymnList })
-          .then(coherenceAnalysis => {
-            const uploadDate = new Date(video.uploadDate);
-            const daysSinceUpload = Math.floor((new Date().getTime() - uploadDate.getTime()) / (1000 * 3600 * 24));
-            
-            return {
-              ...video,
-              ...contentAnalysis,
-              ...segmentAnalysis,
-              ...valueAlignment,
-              ...coherenceAnalysis,
-              channel,
-              daysSinceUpload,
-            };
-          })
-        )
-      );
-      return Promise.all(analysisPromises);
     });
 
     const results = await Promise.all(videoPromises);
@@ -184,7 +189,7 @@ export async function getAnalysisData(channelIds: string[], apiKey: string): Pro
 
   } catch (error) {
     console.error("Error fetching or analyzing YouTube data:", error);
-    // In case of an error (e.g., invalid API key), return an empty array
+    // In case of a major error, return an empty array
     // to prevent the application from crashing.
     return [];
   }
