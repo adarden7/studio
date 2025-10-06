@@ -14,16 +14,19 @@ import { SidebarTrigger } from '@/components/ui/sidebar';
 import { SongListWidget } from './song-list-widget';
 import { ServiceStructureWidget } from './service-structure-widget';
 import { FmwScorecardWidget } from './fmw-scorecard-widget';
+import { Loader2, RefreshCw } from 'lucide-react';
 
 type AnalysisView = 'all' | 'composition' | 'deep-dive' | 'engagement' | 'song-trends' | 'structure' | 'scorecard';
 
 type DashboardProps = {
   data: AnalyzedVideo[];
   onUpdateChannels: () => void;
+  onRefreshData: () => void;
   activeView: AnalysisView;
+  isUpdating: boolean;
 };
 
-export function Dashboard({ data, onUpdateChannels, activeView }: DashboardProps) {
+export function Dashboard({ data, onUpdateChannels, onRefreshData, activeView, isUpdating }: DashboardProps) {
   const [primaryChannelId, setPrimaryChannelId] = useState<string | null>(null);
   const [isCompareMode, setIsCompareMode] = useState(false);
   const [numberOfServices, setNumberOfServices] = useState(5);
@@ -70,7 +73,13 @@ export function Dashboard({ data, onUpdateChannels, activeView }: DashboardProps
             <SidebarTrigger />
             <h2 className="text-3xl font-bold tracking-tight">Analysis Dashboard</h2>
         </div>
-        <Button onClick={onUpdateChannels} variant="outline">Update Channels</Button>
+        <div className="flex gap-2">
+          <Button onClick={onRefreshData} variant="outline" disabled={isUpdating}>
+            {isUpdating ? <Loader2 className="mr-2 animate-spin" /> : <RefreshCw className="mr-2" />}
+            Refresh Data
+          </Button>
+          <Button onClick={onUpdateChannels} variant="outline">Update Channels</Button>
+        </div>
       </div>
 
       <div className="flex flex-col space-y-4 rounded-lg border bg-card p-4">
@@ -106,3 +115,5 @@ export function Dashboard({ data, onUpdateChannels, activeView }: DashboardProps
     </div>
   );
 }
+
+    

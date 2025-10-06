@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import { getAnalysisData, validateApiKey, getVideosByChannelIds } from '@/app/actions/dashboard.actions';
 import type { AnalyzedVideo, Channel } from '@/lib/types';
 import { Dashboard } from '@/components/dashboard/dashboard';
@@ -19,6 +19,9 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+
+const CACHE_KEY = 'worship-insights-analysis-cache';
+const CACHE_DURATION = 3 * 60 * 60 * 1000; // 3 hours
 
 const LoadingSkeleton = () => (
   <div className="space-y-8">
@@ -82,7 +85,7 @@ const InitialSetupForm = ({ onSave, isUpdating }: { onSave: (values: { channelId
                     <CardHeader>
                         <CardTitle>Worship Insights Setup</CardTitle>
                         <CardDescription>
-                            Enter your YouTube API key and the channel IDs you want to analyze.
+                            Enter your YouTube API key and the channel IDs or handles you want to analyze.
                         </CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-6">
@@ -98,16 +101,16 @@ const InitialSetupForm = ({ onSave, isUpdating }: { onSave: (values: { channelId
                             />
                         </div>
                          <div>
-                           <Label htmlFor="channelIds">Channel IDs</Label>
+                           <Label htmlFor="channelIds">Channel IDs or Handles</Label>
                             <Textarea
                                 id="channelIds"
-                                placeholder="Enter comma-separated YouTube channel IDs, e.g., UCEI_j_1G_R22v1g2M3t4w, UC-9-kyTW8ZkZNDHQJ6Fgpw"
+                                placeholder="Enter comma-separated YouTube channel IDs or handles, e.g., @ElevationChurch, UCEI_j_1G_R22v1g2M3t4w, @hillsong"
                                 value={channelIds}
                                 onChange={(e) => setChannelIds(e.target.value)}
                                 required
                                 rows={5}
                             />
-                            <p className="text-sm text-muted-foreground mt-2">Enter the IDs of the YouTube channels you want to analyze, separated by commas.</p>
+                            <p className="text-sm text-muted-foreground mt-2">You can use the channel's handle (e.g., @channel-name) or its ID.</p>
                         </div>
                     </CardContent>
                     <CardFooter className="flex justify-end">
@@ -136,31 +139,93 @@ export default function Home() {
   const [dateRange, setDateRange] = useState<DateRange | undefined>();
   const [selectedChannelFilters, setSelectedChannelFilters] = useState<string[]>([]);
 
+  const handleFetchData = useCallback(async (channelIds: string[], key: string, forceRefresh = false) => {
+    if (!key) {
+      if (!forceRefresh) setIsLoading(false);
+      return;
+    }
+    setIsUpdating(true);
+
+    try {
+        const videoIds = await getVideosByChannelIds(channelIds, key);
+        if (videoIds.length === 0) {
+            toast({
+                variant: 'destructive',
+                title: 'No Videos Found',
+                description: 'Could not find recent videos for the provided channel IDs. Please check the IDs and your API key permissions.',
+            });
+            setAnalysisData(null);
+            localStorage.removeItem(CACHE_KEY); // Clear stale cache
+            return;
+        }
+
+        const data = await getAnalysisData(videoIds, key);
+        
+        // Save to cache
+        const cacheData = {
+          timestamp: new Date().getTime(),
+          data: data,
+          channels: channelIds,
+        };
+        localStorage.setItem(CACHE_KEY, JSON.stringify(cacheData));
+
+        setAnalysisData(data);
+    } catch (error) {
+        console.error("Error fetching analysis data:", error);
+        toast({
+            variant: "destructive",
+            title: "Error Fetching Data",
+            description: "An error occurred while fetching data from the YouTube API. Please check the console for details.",
+        });
+    } finally {
+        setIsLoading(false);
+        setIsUpdating(false);
+    }
+  }, [toast]);
 
   useEffect(() => {
-    try {
-      const savedChannelIds = localStorage.getItem('worship-insights-channels');
-      const savedApiKey = localStorage.getItem('worship-insights-apikey');
-      
-      const ids = savedChannelIds ? JSON.parse(savedChannelIds) : [];
-      
-      if (savedApiKey) {
-        setApiKey(savedApiKey);
-      }
+    const loadInitialData = async () => {
+        try {
+            const savedApiKey = localStorage.getItem('worship-insights-apikey');
+            const savedChannelIds = localStorage.getItem('worship-insights-channels');
+            const cachedAnalysis = localStorage.getItem(CACHE_KEY);
 
-      if (ids && ids.length > 0 && savedApiKey) {
-        handleFetchData(ids, savedApiKey, true);
-      } else {
-        setIsLoading(false);
-      }
-    } catch (error) {
-      console.error("Failed to parse from localStorage", error);
-      setIsLoading(false);
-    }
-  }, []);
+            const ids = savedChannelIds ? JSON.parse(savedChannelIds) : [];
+
+            if (savedApiKey) {
+                setApiKey(savedApiKey);
+            }
+            
+            if (cachedAnalysis) {
+                const { timestamp, data, channels } = JSON.parse(cachedAnalysis);
+                const isCacheFresh = (new Date().getTime() - timestamp) < CACHE_DURATION;
+                const areChannelsSame = JSON.stringify(channels) === JSON.stringify(ids);
+
+                if (isCacheFresh && areChannelsSame && data) {
+                    toast({
+                        title: "Loaded from Cache",
+                        description: "Displaying cached data. Use 'Refresh Data' to get the latest.",
+                    });
+                    setAnalysisData(data);
+                    setIsLoading(false);
+                    return;
+                }
+            }
+
+            if (ids && ids.length > 0 && savedApiKey) {
+                await handleFetchData(ids, savedApiKey);
+            } else {
+                setIsLoading(false);
+            }
+        } catch (error) {
+            console.error("Failed to initialize from localStorage", error);
+            setIsLoading(false);
+        }
+    };
+    loadInitialData();
+  }, [handleFetchData, toast]);
   
   useEffect(() => {
-    // When analysisData is loaded or changed, update the channelFilters and selectedChannelFilters
     if (analysisData) {
       const uniqueIds = [...new Set(analysisData.map(d => d.channel.id))];
       setChannelFilters(uniqueIds);
@@ -169,33 +234,6 @@ export default function Home() {
       }
     }
   }, [analysisData, selectedChannelFilters.length]);
-
-  const handleFetchData = async (channelIds: string[], key: string, isInitialLoad = false) => {
-    if (!key) {
-      if (!isInitialLoad) setIsLoading(false);
-      return;
-    }
-    setIsUpdating(true);
-    const videoIds = await getVideosByChannelIds(channelIds, key);
-    if (videoIds.length === 0) {
-        toast({
-            variant: 'destructive',
-            title: 'No Videos Found',
-            description: 'Could not find recent videos for the provided channel IDs.',
-        });
-        setIsUpdating(false);
-        setIsLoading(false);
-        // Clear old data if any
-        setAnalysisData(null); 
-        // Also clear local storage so it doesn't try to load again on refresh
-        localStorage.removeItem('worship-insights-channels');
-        return;
-    }
-    const data = await getAnalysisData(videoIds, key);
-    setAnalysisData(data);
-    setIsLoading(false);
-    setIsUpdating(false);
-  };
 
   const handleSave = async ({ channelIds, apiKey: key }: { channelIds: string[], apiKey: string }) => {
     setIsUpdating(true);
@@ -226,8 +264,8 @@ export default function Home() {
       
       setAnalysisData(null);
       setSelectedChannelFilters([]); // Reset filters
-      setIsLoading(true); // Show loading skeleton while fetching new data
-      await handleFetchData(channelIds, key);
+      setIsLoading(true);
+      await handleFetchData(channelIds, key, true);
     } catch (error) {
       console.error("Failed to save to localStorage", error);
       toast({
@@ -245,11 +283,32 @@ export default function Home() {
     setSelectedChannelFilters([]);
     try {
       localStorage.removeItem('worship-insights-channels');
-      // Intentionally keep API key for user convenience
+      localStorage.removeItem(CACHE_KEY);
     } catch (error) {
       console.error("Failed to remove from localStorage", error);
     }
   };
+
+  const handleRefresh = () => {
+      const savedChannelIds = localStorage.getItem('worship-insights-channels');
+      const savedApiKey = localStorage.getItem('worship-insights-apikey');
+      if (savedChannelIds && savedApiKey) {
+          const ids = JSON.parse(savedChannelIds);
+          setIsLoading(true);
+          handleFetchData(ids, savedApiKey, true);
+          toast({
+              title: "Refreshing Data",
+              description: "Fetching the latest information from YouTube.",
+          });
+      } else {
+          toast({
+              variant: "destructive",
+              title: "Cannot Refresh",
+              description: "No saved channels or API key to refresh from.",
+          });
+      }
+  };
+
 
   const showDashboard = !isLoading && analysisData && analysisData.length > 0;
   
@@ -422,7 +481,13 @@ export default function Home() {
               {isLoading ? (
                 <LoadingSkeleton />
               ) : showDashboard ? (
-                <Dashboard data={filteredData} onUpdateChannels={handleUpdateChannels} activeView={activeView} />
+                <Dashboard 
+                    data={filteredData} 
+                    onUpdateChannels={handleUpdateChannels} 
+                    onRefreshData={handleRefresh}
+                    activeView={activeView} 
+                    isUpdating={isUpdating}
+                />
               ) : (
                 <InitialSetupForm onSave={handleSave} isUpdating={isUpdating} />
               )}
@@ -433,3 +498,5 @@ export default function Home() {
     </div>
   );
 }
+
+    
