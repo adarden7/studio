@@ -12,9 +12,9 @@ export function RawSegmentDataViewer({ data }: { data: AnalyzedVideo[] }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>(Audit) Raw Segment Data</CardTitle>
+        <CardTitle>(Audit) Raw AI Analysis Results</CardTitle>
         <CardDescription>
-          This component shows the raw count of segments found for each service before they are rendered in other components. Use this to verify if the AI analysis is successfully extracting segments.
+          This component shows the raw data extracted by the AI for each service before it is rendered in other components. Use this to verify the results of the analysis for each video.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -25,24 +25,46 @@ export function RawSegmentDataViewer({ data }: { data: AnalyzedVideo[] }) {
                 <TableHead>Video Title</TableHead>
                 <TableHead>Upload Date</TableHead>
                 <TableHead className="text-center">Segments Found</TableHead>
+                <TableHead className="text-center">Songs Found</TableHead>
+                <TableHead>Sermon Theme</TableHead>
+                <TableHead className="text-center">Coherence</TableHead>
+                <TableHead>Value Alignment</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {data.length > 0 ? (
                 data.map(video => (
                   <TableRow key={video.id}>
-                    <TableCell className="font-medium">{video.title}</TableCell>
+                    <TableCell className="font-medium max-w-xs truncate">{video.title}</TableCell>
                     <TableCell>{format(new Date(video.uploadDate), 'PPP')}</TableCell>
                     <TableCell className="text-center">
                         <Badge variant={ (video.segments?.length ?? 0) > 0 ? 'secondary' : 'destructive'}>
                             {video.segments?.length ?? 0}
                         </Badge>
                     </TableCell>
+                     <TableCell className="text-center">
+                        <Badge variant={ (video.keySongHymnList?.length ?? 0) > 0 ? 'secondary' : 'destructive'}>
+                            {video.keySongHymnList?.length ?? 0}
+                        </Badge>
+                    </TableCell>
+                    <TableCell>{video.thematicConsistency}</TableCell>
+                    <TableCell className="text-center">
+                        <Badge variant={video.coherenceScore > 75 ? 'secondary' : 'outline'}>
+                            {video.coherenceScore}%
+                        </Badge>
+                    </TableCell>
+                    <TableCell>
+                        <Badge 
+                            variant={video.alignmentRating === 'High' ? 'secondary' : video.alignmentRating === 'Medium' ? 'outline' : 'destructive'}
+                        >
+                            {video.alignmentRating}
+                        </Badge>
+                    </TableCell>
                   </TableRow>
                 ))
               ) : (
                 <TableRow>
-                  <TableCell colSpan={3} className="h-24 text-center">
+                  <TableCell colSpan={7} className="h-24 text-center">
                     No data available.
                   </TableCell>
                 </TableRow>
