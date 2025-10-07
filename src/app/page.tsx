@@ -8,7 +8,7 @@ import { VideoSelection } from '@/components/dashboard/video-selection';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Sidebar, SidebarContent, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarGroup } from '@/components/ui/sidebar';
+import { Sidebar, SidebarContent, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarGroup, SidebarFooter } from '@/components/ui/sidebar';
 import { AreaChart, ListVideo, Music4, Telescope, Layers, ClipboardCheck, TrendingUp, Settings, BarChart3, AlertTriangle, Loader2 } from 'lucide-react';
 import { useSidebar } from '@/components/ui/sidebar';
 import { useLocalStorage } from '@/hooks/use-local-storage';
@@ -92,6 +92,11 @@ export default function Home() {
   
   const [apiSettings] = useLocalStorage<ApiSettings>('fmw-api-settings', INITIAL_API_SETTINGS);
   const abortControllerRef = useRef<AbortController | null>(null);
+  const [hydrated, setHydrated] = useState(false);
+
+  useEffect(() => {
+    setHydrated(true);
+  }, []);
 
   const handleFetchVideos = useCallback(async () => {
     if (abortControllerRef.current) {
@@ -250,6 +255,10 @@ export default function Home() {
   };
 
   const renderContent = () => {
+    if (!hydrated) {
+      return <LoadingSkeleton />;
+    }
+
     if (activeView === 'settings') {
       return <SettingsPage onSettingsChanged={() => { setAppState('initial'); setActiveView('all'); }} />;
     }
