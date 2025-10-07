@@ -1,21 +1,24 @@
 'use client';
 
-import { useMemo } from 'react';
-import type { AnalyzedVideo, Song } from '@/lib/types';
+import { useMemo, useState, useEffect } from 'react';
+import type { AnalyzedVideo, Song, User, ServiceAssignment } from '@/lib/types';
+import { useLocalStorage } from '@/hooks/use-local-storage';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { getWeek, startOfWeek, format } from 'date-fns';
 import Image from 'next/image';
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { ChartContainer, ChartTooltipContent } from '@/components/ui/chart';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
-
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Label } from '@/components/ui/label';
 
 type WeeklySongs = {
   [week: string]: {
     weekLabel: string;
     services: {
+      videoId: string;
       channelName: string;
       channelAvatar: string;
       videoTitle: string;
@@ -23,6 +26,13 @@ type WeeklySongs = {
     }[];
   };
 };
+
+const AVAILABLE_TEAMS = [
+    { value: 'praise_team_1', label: 'Praise Team 1' },
+    { value: 'praise_team_2', label: 'Praise Team 2' },
+    { value: 'youth_band', label: 'Youth Band' },
+    { value: 'choir', label: 'Choir' },
+];
 
 const intensityChartConfig = {
   bpm: {
@@ -32,6 +42,23 @@ const intensityChartConfig = {
 };
 
 export function SongListWidget({ data }: { data: AnalyzedVideo[] }) {
+  const [users] = useLocalStorage<User[]>('fmw-users', []);
+  const [assignments, setAssignments] = useLocalStorage<Record<string, ServiceAssignment>>('service-assignments', {});
+  
+  const praiseLeaders = useMemo(() => 
+    users.filter(u => u.roles.includes('praise_leader'))
+  , [users]);
+
+  const handleAssignmentChange = (videoId: string, type: 'praiseLeaderId' | 'praiseTeam', value: string) => {
+    setAssignments(prev => ({
+        ...prev,
+        [videoId]: {
+            ...prev[videoId],
+            [type]: value,
+        }
+    }));
+  };
+
   const weeklySongs = useMemo(() => {
     return data.reduce((acc, video) => {
       const date = new Date(video.uploadDate);
@@ -48,11 +75,14 @@ export function SongListWidget({ data }: { data: AnalyzedVideo[] }) {
       }
       
       acc[weekKey].services.push({
+        videoId: video.id,
         channelName: video.channel.name,
         channelAvatar: video.channel.avatarUrl,
         videoTitle: video.title,
         songs: video.keySongHymnList,
       });
+      // Sort services within the week by date
+      acc[weekKey].services.sort((a,b) => data.find(v => v.id === b.videoId)!.uploadDate.localeCompare(data.find(v => v.id === a.videoId)!.uploadDate));
 
       return acc;
     }, {} as WeeklySongs);
@@ -74,20 +104,60 @@ export function SongListWidget({ data }: { data: AnalyzedVideo[] }) {
                 <AccordionTrigger className="font-semibold text-lg">{weeklySongs[weekKey].weekLabel}</AccordionTrigger>
                 <AccordionContent>
                   <div className="space-y-6">
-                    {weeklySongs[weekKey].services.map((service, index) => (
+                    {weeklySongs[weekKey].services.map((service, index) => {
+                        const serviceAssignments = assignments[service.videoId] || {};
+                        return (
                       <div key={index} className="p-4 rounded-lg border">
-                        <div className="flex items-center gap-3 mb-4">
-                          <Image
-                            src={service.channelAvatar}
-                            alt={`${service.channelName} avatar`}
-                            width={32}
-                            height={32}
-                            className="rounded-full"
-                          />
-                          <div>
-                            <p className="font-semibold">{service.channelName}</p>
-                            <p className="text-sm text-muted-foreground">{service.videoTitle}</p>
-                          </div>
+                        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-4">
+                            <div className="flex items-center gap-3">
+                                <Image
+                                    src={service.channelAvatar}
+                                    alt={`${service.channelName} avatar`}
+                                    width={32}
+                                    height={32}
+                                    className="rounded-full"
+                                />
+                                <div>
+                                    <p className="font-semibold">{service.channelName}</p>
+                                    <p className="text-sm text-muted-foreground">{service.videoTitle}</p>
+                                </div>
+                            </div>
+                            <div className="grid grid-cols-2 gap-4">
+                                <div className="space-y-1">
+                                    <Label htmlFor={`leader-select-${service.videoId}`}>Praise Leader</Label>
+                                    <Select 
+                                        value={serviceAssignments.praiseLeaderId}
+                                        onValueChange={(value) => handleAssignmentChange(service.videoId, 'praiseLeaderId', value)}
+                                    >
+                                        <SelectTrigger id={`leader-select-${service.videoId}`} className="w-full">
+                                            <SelectValue placeholder="Assign Leader" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="unassigned">Unassigned</SelectItem>
+                                            {praiseLeaders.map(leader => (
+                                                <SelectItem key={leader.id} value={leader.id}>{leader.name}</SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                                <div className="space-y-1">
+                                    <Label htmlFor={`team-select-${service.videoId}`}>Praise Team</Label>
+                                    <Select
+                                        value={serviceAssignments.praiseTeam}
+                                        onValueChange={(value) => handleAssignmentChange(service.videoId, 'praiseTeam', value)}
+                                    >
+                                        <SelectTrigger id={`team-select-${service.videoId}`} className="w-full">
+                                            <SelectValue placeholder="Assign Team" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="unassigned">Unassigned</SelectItem>
+                                            {AVAILABLE_TEAMS.map(team => (
+                                                <SelectItem key={team.value} value={team.value}>{team.label}</SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                            </div>
                         </div>
                         
                         <div className="space-y-6">
@@ -140,7 +210,7 @@ export function SongListWidget({ data }: { data: AnalyzedVideo[] }) {
                             )}
                         </div>
                       </div>
-                    ))}
+                    )})}
                   </div>
                 </AccordionContent>
               </AccordionItem>

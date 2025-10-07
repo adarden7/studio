@@ -32,7 +32,7 @@ export type ServiceSegment = {
 };
 
 export type Song = {
-  title: string;
+  title:string;
   genre: 'Hymn' | 'Contemporary' | 'Gospel';
   bpm: number;
   theologicalConsistency: 'High' | 'Medium' | 'Low';
@@ -60,3 +60,16 @@ export type VideoFilters = {
   // No filters are currently defined as the video selection UI has been simplified.
   // This can be extended in the future.
 };
+
+export type User = {
+    id: string;
+    name: string;
+    teams: string[];
+    roles: string[];
+    createdAt: string;
+};
+
+export type ServiceAssignment = {
+    praiseLeaderId?: string;
+    praiseTeam?: string;
+}

@@ -12,6 +12,7 @@ import { SidebarTrigger } from '../ui/sidebar';
 import { MultiSelect } from '../ui/multi-select';
 import { Trash2, PlusCircle } from 'lucide-react';
 import { format } from 'date-fns';
+import type { User } from '@/lib/types';
 
 type ChurchInfo = {
   name: string;
@@ -35,14 +36,6 @@ const INITIAL_CHURCH_STATE: ChurchInfo = {
     twitter: '',
     facebook: '',
   },
-};
-
-type User = {
-    id: string;
-    name: string;
-    teams: string[];
-    roles: string[];
-    createdAt: string;
 };
 
 const AVAILABLE_TEAMS = [
