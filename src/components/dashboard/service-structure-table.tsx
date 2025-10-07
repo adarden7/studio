@@ -65,7 +65,7 @@ export function ServiceStructureTable({ data }: { data: AnalyzedVideo[] }) {
                     channel: video.channel,
                 });
 
-                // For calculating averages
+                // For calculating averages across the whole dataset
                 if (!segmentTotals[segment.segmentName]) {
                     segmentTotals[segment.segmentName] = { total: 0, count: 0 };
                 }
