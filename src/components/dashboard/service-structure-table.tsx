@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useMemo } from 'react';
@@ -79,9 +80,13 @@ export function ServiceStructureTable({ data }: { data: AnalyzedVideo[] }) {
         averages[name] = segmentTotals[name].total / segmentTotals[name].count;
     }
 
-    // Sort segments within each week by date
+    // Sort segments within each week by date, then channel
     for (const weekKey in groupedData) {
-        groupedData[weekKey].segments.sort((a,b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+        groupedData[weekKey].segments.sort((a,b) => {
+            const dateComp = new Date(b.date).getTime() - new Date(a.date).getTime();
+            if (dateComp !== 0) return dateComp;
+            return a.channel.name.localeCompare(b.channel.name);
+        });
     }
 
     return { weeklyData: groupedData, segmentAverages: averages };
@@ -130,11 +135,9 @@ export function ServiceStructureTable({ data }: { data: AnalyzedVideo[] }) {
                                 <Table>
                                     <TableHeader>
                                         <TableRow>
-                                            <TableHead>Date</TableHead>
-                                            <TableHead>Channel</TableHead>
                                             <TableHead>Segment</TableHead>
                                             <TableHead>Leader</TableHead>
-                                            <TableHead>Theme</TableHead>
+                                            <TableHead>Service Theme</TableHead>
                                             <TableHead className="text-right">Duration</TableHead>
                                             <TableHead className="text-right">Var. vs Avg</TableHead>
                                         </TableRow>
@@ -146,13 +149,6 @@ export function ServiceStructureTable({ data }: { data: AnalyzedVideo[] }) {
 
                                             return (
                                                 <TableRow key={`${segment.videoId}-${segment.segmentName}-${index}`}>
-                                                    <TableCell>{format(new Date(segment.date), 'MM/dd/yyyy')}</TableCell>
-                                                    <TableCell>
-                                                        <div className="flex items-center gap-2">
-                                                            <Image src={segment.channel.avatarUrl} alt={segment.channel.name} width={24} height={24} className="rounded-full" />
-                                                            <span className="font-medium">{segment.channel.name}</span>
-                                                        </div>
-                                                    </TableCell>
                                                     <TableCell>{segment.segmentName}</TableCell>
                                                     <TableCell>{segment.leader}</TableCell>
                                                     <TableCell>{segment.thematicConsistency}</TableCell>
