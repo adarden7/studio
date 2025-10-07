@@ -262,13 +262,13 @@ export default function Home() {
 
   useEffect(() => {
     // When settings change, or on first load with settings, try to fetch videos.
-    if (hydrated && appState === 'initial') {
+    if (hydrated && appState === 'initial' && !isUserLoading && user) {
         const { youtubeApiKey, channelIds } = apiSettings;
         if (youtubeApiKey && channelIds.length > 0) {
             handleFetchVideos(false);
         }
     }
-  }, [apiSettings, hydrated, appState, handleFetchVideos]);
+  }, [apiSettings, hydrated, appState, handleFetchVideos, isUserLoading, user]);
 
   const handleCancel = () => {
     if (abortControllerRef.current) {
