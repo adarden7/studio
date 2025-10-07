@@ -12,6 +12,7 @@ import { FmwScorecardWidget } from './fmw-scorecard-widget';
 import { ArrowLeft } from 'lucide-react';
 import { SegmentTrendChart } from './segment-trend-chart';
 import { RawDataViewer } from './raw-data-viewer';
+import { RawSegmentDataViewer } from './raw-segment-data-viewer';
 
 
 type AnalysisView = 'all' | 'deep-dive' | 'engagement' | 'song-trends' | 'structure' | 'scorecard' | 'trends' | 'raw-data';
@@ -36,6 +37,8 @@ export function Dashboard({ data, activeView, onBack, setActiveView }: Dashboard
             <SegmentTrendChart data={data} />
             <SongListWidget data={data} />
             <EngagementChart data={data} />
+            <RawSegmentDataViewer data={data} />
+            <RawDataViewer data={data} />
           </>
         );
       case 'scorecard':
@@ -51,7 +54,12 @@ export function Dashboard({ data, activeView, onBack, setActiveView }: Dashboard
       case 'engagement':
         return <EngagementChart data={data} />;
       case 'raw-data':
-        return <RawDataViewer data={data} />;
+        return (
+          <>
+            <RawSegmentDataViewer data={data} />
+            <RawDataViewer data={data} />
+          </>
+        );
       default:
         return null;
     }
