@@ -5,7 +5,7 @@ import { useMemo } from 'react';
 import type { AnalyzedVideo } from '@/lib/types';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { getWeek, startOfWeek, format } from 'date-fns';
+import { format, startOfWeek, parse } from 'date-fns';
 import Image from 'next/image';
 
 type PivotedData = {
@@ -38,21 +38,14 @@ export function ContentDeepDiveTable({ data }: { data: AnalyzedVideo[] }) {
     const weekSet = new Set<string>();
 
     data.forEach(video => {
-      // Populate unique channels
       if (!channelMap.has(video.channel.id)) {
         channelMap.set(video.channel.id, video.channel);
         weeklyData.services[video.channel.id] = {};
       }
 
-      // Populate unique weeks from the provided data
-      const date = new Date(video.uploadDate);
-      const weekNumber = getWeek(date, { weekStartsOn: 1 });
-      const year = date.getFullYear();
-      const weekKey = `${year}-W${weekNumber.toString().padStart(2, '0')}`;
-      weekSet.add(weekKey);
+      weekSet.add(video.weekKey);
 
-      // Assign service to the channel-week slot
-      weeklyData.services[video.channel.id][weekKey] = video;
+      weeklyData.services[video.channel.id][video.weekKey] = video;
     });
 
     weeklyData.channels = Array.from(channelMap.values()).sort((a,b) => a.name.localeCompare(b.name));
@@ -75,19 +68,16 @@ export function ContentDeepDiveTable({ data }: { data: AnalyzedVideo[] }) {
   const { channels, weeks, services } = pivotedData;
 
   const getWeekLabel = (weekKey: string) => {
-    const [year, weekNum] = weekKey.split('-W');
-    // We need to find a date within that week to format it.
-    // Let's find the first video of that week to get a representative date.
-    for (const video of data) {
-        const date = new Date(video.uploadDate);
-        const vWeekNumber = getWeek(date, { weekStartsOn: 1 });
-        const vYear = date.getFullYear();
-        if (`${vYear}-W${vWeekNumber.toString().padStart(2, '0')}` === weekKey) {
-            const weekStart = startOfWeek(date, { weekStartsOn: 1 });
-            return `Week of ${format(weekStart, 'MMM do')}`;
-        }
+    try {
+        const [year, weekNum] = weekKey.split('-W');
+        // The `parse` function needs a weekday. '1' corresponds to Monday.
+        const date = parse(`${year}-W${weekNum}-1`, 'yyyy-Www-i', new Date());
+        const weekStart = startOfWeek(date, { weekStartsOn: 1 });
+        return `Week of ${format(weekStart, 'MMM do')}`;
+    } catch(e) {
+        console.error("Error parsing week key:", weekKey, e);
+        return weekKey; // Fallback
     }
-    return weekKey; // Fallback
   };
 
 

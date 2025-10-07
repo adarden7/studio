@@ -6,7 +6,7 @@ import { ComposedChart, Bar, Line, CartesianGrid, XAxis, YAxis, Tooltip, Legend,
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import type { AnalyzedVideo } from '@/lib/types';
-import { getWeek, startOfWeek, format } from 'date-fns';
+import { format, startOfWeek, parse } from 'date-fns';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 
@@ -36,31 +36,34 @@ export function SegmentTrendChart({ data }: { data: AnalyzedVideo[] }) {
     const weekLabels: { [weekKey: string]: string } = {};
 
     data.forEach(video => {
-      const date = new Date(video.uploadDate);
-      const weekNumber = getWeek(date, { weekStartsOn: 1 });
-      const year = date.getFullYear();
-      const weekKey = `${year}-W${weekNumber.toString().padStart(2, '0')}`;
+        const weekKey = video.weekKey;
 
-      if (!weekLabels[weekKey]) {
-        const weekStart = startOfWeek(date, { weekStartsOn: 1 });
-        weekLabels[weekKey] = format(weekStart, 'MMM d');
-      }
-      
-      if (!weeklyTotals[weekKey]) weeklyTotals[weekKey] = {};
-      if (!weeklyTotalDurations[weekKey]) weeklyTotalDurations[weekKey] = { total: 0, count: 0 };
-      
-      const videoTotalDuration = video.segments?.reduce((acc, seg) => acc + seg.durationInMinutes, 0) || 0;
-      weeklyTotalDurations[weekKey].total += videoTotalDuration;
-      weeklyTotalDurations[weekKey].count += 1;
-
-
-      video.segments?.forEach(segment => {
-        if (!weeklyTotals[weekKey][segment.segmentName]) {
-          weeklyTotals[weekKey][segment.segmentName] = { total: 0, count: 0 };
+        if (!weekLabels[weekKey]) {
+            try {
+                const [year, weekNum] = weekKey.split('-W');
+                const date = parse(`${year}-W${weekNum}-1`, 'yyyy-Www-i', new Date());
+                const weekStart = startOfWeek(date, { weekStartsOn: 1 });
+                weekLabels[weekKey] = format(weekStart, 'MMM d');
+            } catch(e) {
+                console.error("Error parsing week key:", weekKey, e);
+                weekLabels[weekKey] = weekKey;
+            }
         }
-        weeklyTotals[weekKey][segment.segmentName].total += segment.durationInMinutes;
-        weeklyTotals[weekKey][segment.segmentName].count += 1;
-      });
+      
+        if (!weeklyTotals[weekKey]) weeklyTotals[weekKey] = {};
+        if (!weeklyTotalDurations[weekKey]) weeklyTotalDurations[weekKey] = { total: 0, count: 0 };
+        
+        const videoTotalDuration = video.segments?.reduce((acc, seg) => acc + seg.durationInMinutes, 0) || 0;
+        weeklyTotalDurations[weekKey].total += videoTotalDuration;
+        weeklyTotalDurations[weekKey].count += 1;
+
+        video.segments?.forEach(segment => {
+            if (!weeklyTotals[weekKey][segment.segmentName]) {
+            weeklyTotals[weekKey][segment.segmentName] = { total: 0, count: 0 };
+            }
+            weeklyTotals[weekKey][segment.segmentName].total += segment.durationInMinutes;
+            weeklyTotals[weekKey][segment.segmentName].count += 1;
+        });
     });
     
     const sortedWeeks = Object.keys(weekLabels).sort();
@@ -69,7 +72,7 @@ export function SegmentTrendChart({ data }: { data: AnalyzedVideo[] }) {
       const weeklyAverages: WeeklySegmentData = {
         week: weekKey,
         weekLabel: weekLabels[weekKey],
-        totalDuration: weeklyTotalDurations[weekKey].total / weeklyTotalDurations[weekKey].count,
+        totalDuration: weeklyTotalDurations[weekKey]?.count > 0 ? weeklyTotalDurations[weekKey].total / weeklyTotalDurations[weekKey].count : 0,
       };
       for (const segmentName of allSegmentNames) {
         if (weeklyTotals[weekKey]?.[segmentName]) {

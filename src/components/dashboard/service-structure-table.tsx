@@ -6,8 +6,7 @@ import type { AnalyzedVideo, ServiceSegment } from '@/lib/types';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
-import Image from 'next/image';
-import { format, getWeek, startOfWeek } from 'date-fns';
+import { format, startOfWeek, parse } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 
@@ -41,22 +40,24 @@ export function ServiceStructureTable({ data }: { data: AnalyzedVideo[] }) {
     const segmentTotals: { [key: string]: { total: number, count: number } } = {};
 
     data.forEach(video => {
-        const date = new Date(video.uploadDate);
-        const weekNumber = getWeek(date, { weekStartsOn: 1 });
-        const year = date.getFullYear();
-        const weekKey = `${year}-W${weekNumber.toString().padStart(2, '0')}`;
-
-        if (!groupedData[weekKey]) {
-            const weekStart = startOfWeek(date, { weekStartsOn: 1 });
-            groupedData[weekKey] = {
-                weekLabel: `Week of ${format(weekStart, 'MMMM do, yyyy')}`,
-                segments: [],
-            };
+        if (!groupedData[video.weekKey]) {
+             try {
+                const [year, weekNum] = video.weekKey.split('-W');
+                const date = parse(`${year}-W${weekNum}-1`, 'yyyy-Www-i', new Date());
+                const weekStart = startOfWeek(date, { weekStartsOn: 1 });
+                groupedData[video.weekKey] = {
+                    weekLabel: `Week of ${format(weekStart, 'MMMM do, yyyy')}`,
+                    segments: [],
+                };
+             } catch(e) {
+                 console.error("Error parsing week key for grouping:", video.weekKey, e);
+                 groupedData[video.weekKey] = { weekLabel: video.weekKey, segments: [] };
+             }
         }
 
         if (video.segments) {
             video.segments.forEach(segment => {
-                groupedData[weekKey].segments.push({
+                groupedData[video.weekKey].segments.push({
                     ...segment,
                     videoId: video.id,
                     videoTitle: video.title,
@@ -65,7 +66,6 @@ export function ServiceStructureTable({ data }: { data: AnalyzedVideo[] }) {
                     channel: video.channel,
                 });
 
-                // For calculating averages across the whole dataset
                 if (!segmentTotals[segment.segmentName]) {
                     segmentTotals[segment.segmentName] = { total: 0, count: 0 };
                 }
@@ -80,7 +80,6 @@ export function ServiceStructureTable({ data }: { data: AnalyzedVideo[] }) {
         averages[name] = segmentTotals[name].total / segmentTotals[name].count;
     }
 
-    // Sort segments within each week by date, then channel
     for (const weekKey in groupedData) {
         groupedData[weekKey].segments.sort((a,b) => {
             const dateComp = new Date(b.date).getTime() - new Date(a.date).getTime();

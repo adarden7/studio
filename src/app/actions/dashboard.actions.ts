@@ -7,6 +7,7 @@ import { findChannelWebsite } from '@/ai/flows/find-channel-website';
 import { analyzeThematicCoherence } from '@/ai/flows/analyze-thematic-coherence';
 import { analyzeValueAlignment } from '@/ai/flows/analyze-value-alignment';
 import { parse as parseDuration, toSeconds } from 'tinyduration';
+import { getWeek } from 'date-fns';
 
 const YOUTUBE_API_URL = 'https://www.googleapis.com/youtube/v3';
 
@@ -174,7 +175,7 @@ export async function getAnalysisData(videoIds: string[], apiKey: string): Promi
 
       try {
         const [contentAnalysis, valueAlignment] = await Promise.all([
-          analyzeVideoContent({ videoId: video.id }),
+          analyzeVideoContent({ videoId: video.id, videoTitle: video.title, videoDescription: video.description }),
           analyzeValueAlignment({ videoDescription: video.description }),
         ]);
 
@@ -193,9 +194,13 @@ export async function getAnalysisData(videoIds: string[], apiKey: string): Promi
         
         const uploadDate = new Date(video.uploadDate);
         const daysSinceUpload = Math.floor((new Date().getTime() - uploadDate.getTime()) / (1000 * 3600 * 24));
+        const weekNumber = getWeek(uploadDate, { weekStartsOn: 1 });
+        const year = uploadDate.getFullYear();
+        const weekKey = `${year}-W${weekNumber.toString().padStart(2, '0')}`;
         
         return {
           ...video,
+          weekKey, // Add the pre-calculated weekKey
           thematicConsistency: contentAnalysis.sermonTheme,
           estimatedNumberOfSongs: contentAnalysis.keySongHymnList.length,
           songStyleClassification: contentAnalysis.songStyleClassification,

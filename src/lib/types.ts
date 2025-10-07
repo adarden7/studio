@@ -57,6 +57,7 @@ export type AnalyzedVideo = RawVideo &
   AnalysisResult & {
     channel: Channel;
     daysSinceUpload: number;
+    weekKey: string; // e.g., "2023-W40"
   };
 
 export type VideoFilters = {

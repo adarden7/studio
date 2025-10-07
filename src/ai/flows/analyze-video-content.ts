@@ -1,7 +1,7 @@
 'use server';
 
 /**
- * @fileOverview Analyzes YouTube video content to extract key metrics by watching the video.
+ * @fileOverview Analyzes YouTube video content to extract key metrics by analyzing its text metadata.
  *
  * - analyzeVideoContent - A function that handles the video content analysis process.
  * - AnalyzeVideoContentInput - The input type for the analyzeVideoContent function.
@@ -30,6 +30,8 @@ const ServiceSegmentSchema = z.object({
 
 const AnalyzeVideoContentInputSchema = z.object({
   videoId: z.string().describe('The ID of the YouTube video to analyze.'),
+  videoTitle: z.string().describe('The title of the YouTube video.'),
+  videoDescription: z.string().describe('The description of the YouTube video.'),
 });
 export type AnalyzeVideoContentInput = z.infer<typeof AnalyzeVideoContentInputSchema>;
 
@@ -50,16 +52,19 @@ const analyzeVideoContentPrompt = ai.definePrompt({
   name: 'analyzeVideoContentPrompt',
   input: {schema: AnalyzeVideoContentInputSchema},
   output: {schema: AnalyzeVideoContentOutputSchema},
-  prompt: `You are an AI expert in analyzing church service content from YouTube videos.
+  prompt: `You are an AI expert in analyzing church service content from YouTube video metadata.
 
-Your task is to "watch" the provided video by analyzing its frames and extract key information about the service structure, songs, and sermon.
+Your task is to analyze the provided video title and description to extract key information about the service structure, songs, and sermon.
 
-Video source: {{{videoId}}}
+Video Title: {{{videoTitle}}}
+Video Description:
+{{{videoDescription}}}
+
 
 Instructions:
-1.  **Identify Service Segments**: Watch the video to identify distinct parts of the service like 'Opening Prayer', 'Worship', 'Sermon', 'Announcements', 'Closing Song'. Determine the start and end time for each segment. Also, identify the leader for each segment if possible (e.g., pastor's name, worship leader's name).
-2.  **Analyze Songs**: For each song performed during worship segments, identify the song's title and artist by looking for on-screen lyrics or chyrons. Classify its genre, estimate its BPM, determine its key themes, and classify its lyrical direction as 'Adoration' (to God) or 'Revelation' (about God).
-3.  **Determine Sermon Theme**: Analyze the sermon segment to identify the main topic or theme. This should be a concise phrase (e.g., "Living with Purpose," "The Power of Forgiveness").
+1.  **Identify Service Segments**: Look for timestamps or chapters in the description to identify distinct parts of the service like 'Opening Prayer', 'Worship', 'Sermon', 'Announcements', 'Closing Song'. Determine the start and end time for each segment. Also, identify the leader for each segment if possible (e.g., pastor's name, worship leader's name from the text). If no segments are listed, return an empty array for serviceSegments.
+2.  **Analyze Songs**: From the description or title, identify a list of songs performed. For each song, identify its title and artist. Classify its genre, estimate its BPM, determine its key themes, and classify its lyrical direction as 'Adoration' (to God) or 'Revelation' (about God).
+3.  **Determine Sermon Theme**: Analyze the title and description to identify the main topic or theme. This should be a concise phrase (e.g., "Living with Purpose," "The Power of Forgiveness").
 4.  **Classify Song Style**: Based on the songs you identified, classify the overall style of the service's music as "Traditional" (mostly hymns), "Contemporary" (mostly modern worship songs), or "Hybrid" (a mix of both).
 
 Return a valid JSON object with the extracted information.
@@ -71,19 +76,9 @@ const analyzeVideoContentFlow = ai.defineFlow(
     name: 'analyzeVideoContentFlow',
     inputSchema: AnalyzeVideoContentInputSchema,
     outputSchema: AnalyzeVideoContentOutputSchema,
-    model: 'googleai/gemini-2.5-pro',
-    config: {
-        videoConfig: {
-            frameInterval: '30s',
-        }
-    }
   },
   async input => {
-    // Construct the full YouTube URL from the video ID
-    const videoUrl = `https://www.youtube.com/watch?v=${input.videoId}`;
-    
-    const {output} = await analyzeVideoContentPrompt({ videoId: videoUrl });
-    
+    const {output} = await analyzeVideoContentPrompt(input);
     return output!;
   }
 );
