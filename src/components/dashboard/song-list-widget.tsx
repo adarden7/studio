@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useMemo, useState, useEffect } from 'react';
@@ -15,7 +16,7 @@ import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
 import { Progress } from '@/components/ui/progress';
-import { Music, Feather, CheckCircle2, Percent } from 'lucide-react';
+import { Music, Feather, CheckCircle2, Percent, SongChart } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 type WeeklySongs = {
@@ -169,7 +170,7 @@ export function SongListWidget({ data }: { data: AnalyzedVideo[] }) {
                         const serviceAssignments = assignments[service.videoId] || {};
                         const newSongsInServiceCount = service.songs.filter(s => (songFrequency.get(s.title) || 0) <= NEW_SONG_THRESHOLD).length;
                         
-                        const newSongAdherence = cumulativeNewSongsCount <= (worshipSettings.newSongsPerWeek * sortedWeeks.length) ? 100 : 0;
+                        const newSongAdherence = newSongsInServiceCount <= worshipSettings.newSongsPerWeek ? 100 : (worshipSettings.newSongsPerWeek / newSongsInServiceCount) * 100;
                         
                         const genreCounts = service.songs.reduce((acc, song) => {
                             acc[song.genre] = (acc[song.genre] || 0) + 1;
@@ -253,13 +254,13 @@ export function SongListWidget({ data }: { data: AnalyzedVideo[] }) {
                                             <XAxis type="number" hide domain={[0, 100]} />
                                             <YAxis type="category" dataKey="name" hide />
                                             {Object.keys(genreChartConfig).map((genre) => (
-                                                <Bar key={genre} dataKey={genre} stackId="a" fill={genreChartConfig[genre as keyof typeof genreChartConfig].color} layout="vertical">
+                                                <Bar key={genre} dataKey={genre} stackId="a" fill={(genreChartConfig[genre as keyof typeof genreChartConfig] as any).color} layout="vertical" radius={5}>
                                                      <LabelList
                                                         dataKey={genre}
                                                         position="center"
                                                         formatter={(value: number) => {
-                                                            if (value === 0) return null;
-                                                            return `${genreChartConfig[genre as keyof typeof genreChartConfig].label} ${value.toFixed(0)}%`;
+                                                            if (value < 10) return null;
+                                                            return `${value.toFixed(0)}% ${genre}`;
                                                         }}
                                                         className="fill-primary-foreground text-xs font-semibold"
                                                     />
@@ -272,14 +273,14 @@ export function SongListWidget({ data }: { data: AnalyzedVideo[] }) {
                                 <MetricDisplay
                                     icon={Music}
                                     title="New Songs Intro'd"
-                                    value={`${cumulativeNewSongsCount}`}
+                                    value={`${newSongsInServiceCount}`}
                                     subValue={
                                         <div className="flex flex-col items-center justify-center gap-1">
-                                            <span className="font-semibold">{newSongsInServiceCount} in this set / {worshipSettings.newSongsPerWeek} Weekly Target</span>
-                                            <span>Period Adherence: {newSongAdherence.toFixed(0)}%</span>
+                                            <span className="font-semibold">{cumulativeNewSongsCount} new songs this period</span>
+                                            <span>Weekly Adherence: {newSongAdherence.toFixed(0)}%</span>
                                         </div>
                                     }
-                                    colorClass={newSongAdherence === 100 ? 'text-green-500' : 'text-destructive'}
+                                    colorClass={newSongAdherence >= 100 ? 'text-green-500' : 'text-destructive'}
                                 />
                             </CardContent>
                         </Card>
@@ -360,3 +361,4 @@ export function SongListWidget({ data }: { data: AnalyzedVideo[] }) {
 }
 
     
+
