@@ -10,9 +10,9 @@ import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
 import { SidebarTrigger } from '../ui/sidebar';
 import { MultiSelect, type MultiSelectOption } from '../ui/multi-select';
-import { Trash2, PlusCircle, Building, Users, Shield } from 'lucide-react';
+import { Trash2, PlusCircle, Building, Users, Shield, Music } from 'lucide-react';
 import { format } from 'date-fns';
-import type { User } from '@/lib/types';
+import type { User, WorshipSetSettings } from '@/lib/types';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
 type ChurchInfo = {
@@ -73,6 +73,18 @@ const INITIAL_TEAMS: Team[] = [
     { id: 'instrumental-team-2', name: 'Instrumental Team 2' },
     { id: 'instrumental-team-3', name: 'Instrumental Team 3' },
 ];
+
+const INITIAL_WORSHIP_SETTINGS: WorshipSetSettings = {
+    newSongsPerWeek: 1,
+    newSongsPerMonth: 2,
+    newSongsPerQuarter: 5,
+    newSongsPerYear: 20,
+    genreDiversity: {
+        contemporary: 70,
+        gospel: 20,
+        hymn: 10,
+    }
+}
 
 
 const ChurchInfoForm = () => {
@@ -352,9 +364,76 @@ const RolesAndTeamsManagement = () => {
     );
 };
 
+const WorshipSetSettingsForm = () => {
+    const [settings, setSettings] = useLocalStorage<WorshipSetSettings>('fmw-worship-settings', INITIAL_WORSHIP_SETTINGS);
+
+    const handleFrequencyChange = (field: keyof Omit<WorshipSetSettings, 'genreDiversity'>, value: string) => {
+        setSettings(prev => ({...prev, [field]: Number(value) }));
+    };
+    
+    const handleDiversityChange = (genre: keyof WorshipSetSettings['genreDiversity'], value: string) => {
+        setSettings(prev => ({
+            ...prev,
+            genreDiversity: {
+                ...prev.genreDiversity,
+                [genre]: Number(value),
+            }
+        }));
+    };
+
+    return (
+        <Card>
+            <CardHeader>
+                <CardTitle>Worship Set Settings</CardTitle>
+                <CardDescription>Define targets for your worship service planning. These will be used to generate scorecards and reports.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-8">
+                <div className="space-y-4">
+                    <h3 className="text-lg font-medium">New Song Introduction Frequency</h3>
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                        <div className="space-y-2">
+                            <Label htmlFor="new-songs-week">Songs per Week</Label>
+                            <Input id="new-songs-week" type="number" value={settings.newSongsPerWeek} onChange={e => handleFrequencyChange('newSongsPerWeek', e.target.value)} />
+                        </div>
+                         <div className="space-y-2">
+                            <Label htmlFor="new-songs-month">Songs per Month</Label>
+                            <Input id="new-songs-month" type="number" value={settings.newSongsPerMonth} onChange={e => handleFrequencyChange('newSongsPerMonth', e.target.value)} />
+                        </div>
+                         <div className="space-y-2">
+                            <Label htmlFor="new-songs-quarter">Songs per Quarter</Label>
+                            <Input id="new-songs-quarter" type="number" value={settings.newSongsPerQuarter} onChange={e => handleFrequencyChange('newSongsPerQuarter', e.target.value)} />
+                        </div>
+                         <div className="space-y-2">
+                            <Label htmlFor="new-songs-year">Songs per Year</Label>
+                            <Input id="new-songs-year" type="number" value={settings.newSongsPerYear} onChange={e => handleFrequencyChange('newSongsPerYear', e.target.value)} />
+                        </div>
+                    </div>
+                </div>
+                 <div className="space-y-4">
+                    <h3 className="text-lg font-medium">Desired Genre Diversity (%)</h3>
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div className="space-y-2">
+                            <Label htmlFor="genre-contemporary">Contemporary</Label>
+                            <Input id="genre-contemporary" type="number" value={settings.genreDiversity.contemporary} onChange={e => handleDiversityChange('contemporary', e.target.value)} />
+                        </div>
+                         <div className="space-y-2">
+                            <Label htmlFor="genre-gospel">Gospel</Label>
+                            <Input id="genre-gospel" type="number" value={settings.genreDiversity.gospel} onChange={e => handleDiversityChange('gospel', e.target.value)} />
+                        </div>
+                         <div className="space-y-2">
+                            <Label htmlFor="genre-hymn">Hymn / Traditional</Label>
+                            <Input id="genre-hymn" type="number" value={settings.genreDiversity.hymn} onChange={e => handleDiversityChange('hymn', e.target.value)} />
+                        </div>
+                    </div>
+                </div>
+            </CardContent>
+        </Card>
+    );
+};
+
 
 export function SettingsPage() {
-    type SettingsView = 'church' | 'users' | 'roles-teams';
+    type SettingsView = 'church' | 'users' | 'roles-teams' | 'worship-sets';
     const [activeView, setActiveView] = useState<SettingsView>('church');
     const { toast } = useToast();
 
@@ -374,6 +453,8 @@ export function SettingsPage() {
                 return <UserManagement />;
             case 'roles-teams':
                 return <RolesAndTeamsManagement />;
+            case 'worship-sets':
+                return <WorshipSetSettingsForm />;
             default:
                 return null;
         }
@@ -401,6 +482,7 @@ export function SettingsPage() {
                    <NavButton view="church" label="Church Info" icon={Building} />
                    <NavButton view="users" label="Users" icon={Users} />
                    <NavButton view="roles-teams" label="Roles & Teams" icon={Shield} />
+                   <NavButton view="worship-sets" label="Worship Sets" icon={Music} />
                 </nav>
                 <div className="grid gap-8">
                     {renderContent()}

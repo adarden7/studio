@@ -73,3 +73,15 @@ export type ServiceAssignment = {
     praiseLeaderId?: string;
     praiseTeam?: string;
 }
+
+export type WorshipSetSettings = {
+    newSongsPerWeek: number;
+    newSongsPerMonth: number;
+    newSongsPerQuarter: number;
+    newSongsPerYear: number;
+    genreDiversity: {
+        contemporary: number;
+        gospel: number;
+        hymn: number;
+    };
+};
