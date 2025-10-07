@@ -34,9 +34,10 @@ export type ServiceSegment = {
 
 export type Song = {
   title:string;
+  artist?: string;
   genre: 'Hymn' | 'Contemporary' | 'Gospel';
-  bpm: number;
-  theologicalConsistency: 'High' | 'Medium' | 'Low';
+  bpm?: number;
+  theologicalConsistency?: 'High' | 'Medium' | 'Low';
   keyThemes: string[];
   adorationRevelation: 'Adoration' | 'Revelation' | 'Both';
 };

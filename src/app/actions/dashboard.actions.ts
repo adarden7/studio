@@ -1,12 +1,12 @@
 
 'use server';
 
-import type { AnalyzedVideo, RawVideo, Channel, SelectableVideo } from '@/lib/types';
+import type { AnalyzedVideo, RawVideo, Channel, SelectableVideo, ServiceSegment } from '@/lib/types';
 import { analyzeVideoContent } from '@/ai/flows/analyze-video-content';
 import { findChannelWebsite } from '@/ai/flows/find-channel-website';
-import { analyzeServiceSegments } from '@/ai/flows/analyze-service-segments';
 import { analyzeThematicCoherence } from '@/ai/flows/analyze-thematic-coherence';
 import { analyzeValueAlignment } from '@/ai/flows/analyze-value-alignment';
+import { parse as parseDuration, toSeconds } from 'tinyduration';
 
 const YOUTUBE_API_URL = 'https://www.googleapis.com/youtube/v3';
 
@@ -136,6 +136,16 @@ export async function getSelectableVideos(channelIds: string[], apiKey: string):
 }
 
 
+function convertTimeToSeconds(time: string): number {
+  const parts = time.split(':').map(Number);
+  if (parts.length === 3) { // HH:MM:SS
+    return parts[0] * 3600 + parts[1] * 60 + parts[2];
+  } else if (parts.length === 2) { // MM:SS
+    return parts[0] * 60 + parts[1];
+  }
+  return 0;
+}
+
 
 export async function getAnalysisData(videoIds: string[], apiKey: string): Promise<AnalyzedVideo[]> {
   if (!apiKey) {
@@ -163,21 +173,34 @@ export async function getAnalysisData(videoIds: string[], apiKey: string): Promi
       if (!channel) return null;
 
       try {
-        const [contentAnalysis, segmentAnalysis, valueAlignment] = await Promise.all([
-          analyzeVideoContent({ title: video.title, description: video.description }),
-          analyzeServiceSegments({ videoDescription: video.description, videoDuration: video.duration || '' }),
+        const [contentAnalysis, valueAlignment] = await Promise.all([
+          analyzeVideoContent({ videoId: video.id }),
           analyzeValueAlignment({ videoDescription: video.description }),
         ]);
+
+        const segmentsWithDurations: ServiceSegment[] = contentAnalysis.serviceSegments.map(segment => {
+            const startSeconds = convertTimeToSeconds(segment.startTime);
+            const endSeconds = convertTimeToSeconds(segment.endTime);
+            const durationInMinutes = Math.round((endSeconds - startSeconds) / 60);
+            return {
+                segmentName: segment.segmentName,
+                durationInMinutes: durationInMinutes,
+                leader: segment.leader || 'N/A',
+            };
+        });
         
-        const coherenceAnalysis = contentAnalysis.keySongHymnList.length > 0 ? await analyzeThematicCoherence({ sermonTheme: contentAnalysis.thematicConsistency, songList: contentAnalysis.keySongHymnList.map(s => s.title) }) : { coherenceScore: 0 };
+        const coherenceAnalysis = contentAnalysis.keySongHymnList.length > 0 ? await analyzeThematicCoherence({ sermonTheme: contentAnalysis.sermonTheme, songList: contentAnalysis.keySongHymnList.map(s => s.title) }) : { coherenceScore: 0 };
         
         const uploadDate = new Date(video.uploadDate);
         const daysSinceUpload = Math.floor((new Date().getTime() - uploadDate.getTime()) / (1000 * 3600 * 24));
         
         return {
           ...video,
-          ...contentAnalysis,
-          ...segmentAnalysis,
+          thematicConsistency: contentAnalysis.sermonTheme,
+          estimatedNumberOfSongs: contentAnalysis.keySongHymnList.length,
+          songStyleClassification: contentAnalysis.songStyleClassification,
+          keySongHymnList: contentAnalysis.keySongHymnList,
+          segments: segmentsWithDurations,
           ...valueAlignment,
           ...coherenceAnalysis,
           channel,
