@@ -109,7 +109,7 @@ export function SongListWidget({ data }: { data: AnalyzedVideo[] }) {
     }, {} as WeeklySongs);
   }, [data]);
   
-  const sortedWeeks = Object.keys(weeklySongs).sort().reverse();
+  const sortedWeeks = useMemo(() => Object.keys(weeklySongs).sort().reverse(), [weeklySongs]);
   
   const MetricDisplay = ({ icon: Icon, title, value, subValue, colorClass }: { icon: React.ElementType, title: string, value: string | React.ReactNode, subValue?: string | React.ReactNode, colorClass?: string }) => (
     <div className="flex flex-col items-center justify-center text-center p-3 rounded-lg border bg-card/50 h-full">
@@ -168,10 +168,7 @@ export function SongListWidget({ data }: { data: AnalyzedVideo[] }) {
                         </div>
 
                         <Card className="bg-muted/50 mb-6">
-                            <CardHeader className="pb-2">
-                                <CardTitle className="text-base">FMW Song Principles</CardTitle>
-                            </CardHeader>
-                            <CardContent className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
+                            <CardContent className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start pt-6">
                                <MetricDisplay 
                                     icon={CheckCircle2}
                                     title="Thematic Coherence"
