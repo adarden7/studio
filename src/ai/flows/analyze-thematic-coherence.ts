@@ -25,7 +25,7 @@ export type AnalyzeThematicCoherenceOutput = z.infer<typeof AnalyzeThematicCoher
 
 export async function analyzeThematicCoherence(input: AnalyzeThematicCoherenceInput): Promise<AnalyzeThematicCoherenceOutput> {
   // Return early if there's no theme or songs to analyze.
-  if (!input.sermonTheme || input.songList.length === 0) {
+  if (!input.sermonTheme || !input.songList || input.songList.length === 0) {
     return { coherenceScore: 0 };
   }
   return analyzeThematicCoherenceFlow(input);

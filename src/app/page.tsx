@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
-import type { AnalyzedVideo, ApiSettings, SelectableVideo } from '@/lib/types';
+import type { AnalyzedVideo, ApiSettings, SelectableVideo, RawVideo } from '@/lib/types';
 import { Dashboard } from '@/components/dashboard/dashboard';
 import { VideoSelection } from '@/components/dashboard/video-selection';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -127,29 +127,34 @@ export default function Home() {
         }
 
         // Persist raw video data
-        const rawVideoData: any = {
-            id: video.id,
-            title: video.title,
-            description: video.description,
-            viewCount: video.viewCount,
-            commentCount: video.commentCount,
-            uploadDate: video.uploadDate,
-            duration: video.duration,
-            channelId: video.channelId,
-        };
+        const {
+            id, title, description, viewCount, commentCount, uploadDate, duration, channelId
+        } = video;
+        const rawVideoData: RawVideo = { id, title, description, viewCount, commentCount, uploadDate, duration, channelId };
         setRawVideo(firestore, video.id, rawVideoData);
 
-        // Persist analyzed data
-        const analyzedData: any = {
-          videoId: video.id,
-          thematicConsistency: video.thematicConsistency,
-          estimatedNumberOfSongs: video.estimatedNumberOfSongs,
-          songStyleClassification: video.songStyleClassification,
-          keySongHymnList: video.keySongHymnList,
-          segments: video.segments,
-          coherenceScore: video.coherenceScore,
-          alignmentRating: video.alignmentRating,
-          supportingEvidence: video.supportingEvidence,
+        // Persist analyzed data, picking only analysis-specific fields
+        const {
+            thematicConsistency,
+            estimatedNumberOfSongs,
+            songStyleClassification,
+            keySongHymnList,
+            segments,
+            coherenceScore,
+            alignmentRating,
+            supportingEvidence,
+        } = video;
+        const analyzedData = {
+            videoId: video.id,
+            thematicConsistency,
+            estimatedNumberOfSongs,
+            songStyleClassification,
+            keySongHymnList,
+            // Storing the full segment with minutes, but AI output has start/end times
+            serviceSegments: segments.map(({ durationInMinutes, ...rest }) => rest),
+            coherenceScore,
+            alignmentRating,
+            supportingEvidence,
         };
         setAnalyzedVideo(firestore, video.id, analyzedData);
       }

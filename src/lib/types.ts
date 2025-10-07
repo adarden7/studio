@@ -47,7 +47,7 @@ export type Song = {
 };
 
 export type AnalysisResult = {
-  videoId: string; // Added to match the schema for analyzed_videos
+  videoId: string;
   thematicConsistency: string;
   estimatedNumberOfSongs: number;
   songStyleClassification: 'Traditional' | 'Contemporary' | 'Hybrid';

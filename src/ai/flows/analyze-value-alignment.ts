@@ -32,7 +32,7 @@ export type AnalyzeValueAlignmentOutput = z.infer<typeof AnalyzeValueAlignmentOu
 
 
 export async function analyzeValueAlignment(input: AnalyzeValueAlignmentInput): Promise<AnalyzeValueAlignmentOutput> {
-  if (!input.videoDescription?.trim()) {
+  if (!input.videoDescription || !input.videoDescription.trim()) {
     return { alignmentRating: 'Low', supportingEvidence: 'No description provided to analyze.' };
   }
   return analyzeValueAlignmentFlow(input);

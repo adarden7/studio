@@ -205,60 +205,69 @@ export async function getAnalysisData(videoIds: string[], apiKey: string): Promi
 
   const analysisPromises = allVideos.map(async (video) => {
     const channel = channelDetailsMap.get(video.channelId);
-    // If channel info is missing for a video, we cannot fully process it. Skip.
     if (!channel) return null;
 
-    try {
-      const [contentAnalysis, valueAlignment] = await Promise.all([
-        analyzeVideoContent({ videoId: video.id, videoTitle: video.title, videoDescription: video.description }),
-        analyzeValueAlignment({ videoDescription: video.description }),
-      ]);
+    // IMPORTANT: Removing the try/catch block here. If an AI call fails,
+    // the entire Promise.all will reject, and the error will propagate
+    // to the client, which is what we want for debugging.
+    const [contentAnalysis, valueAlignment] = await Promise.all([
+      analyzeVideoContent({ videoId: video.id, videoTitle: video.title, videoDescription: video.description }),
+      analyzeValueAlignment({ videoDescription: video.description }),
+    ]);
 
-      const segmentsWithDurations: ServiceSegment[] = (contentAnalysis.serviceSegments || []).map(segment => {
-          const startSeconds = convertTimeToSeconds(segment.startTime);
-          const endSeconds = convertTimeToSeconds(segment.endTime);
-          const durationInMinutes = Math.round((endSeconds - startSeconds) / 60);
-          return {
-              segmentName: segment.segmentName,
-              durationInMinutes: durationInMinutes,
-              leader: segment.leader || 'N/A',
-          };
-      });
-      
-      const coherenceAnalysis = (contentAnalysis.keySongHymnList || []).length > 0 
-          ? await analyzeThematicCoherence({ sermonTheme: contentAnalysis.sermonTheme, songList: contentAnalysis.keySongHymnList.map(s => s.title) }) 
-          : { coherenceScore: 0 };
-      
-      const uploadDate = parseISO(video.uploadDate);
-      const daysSinceUpload = Math.floor((new Date().getTime() - uploadDate.getTime()) / (1000 * 3600 * 24));
-      const weekNumber = getWeek(uploadDate, { weekStartsOn: 1 });
-      const year = uploadDate.getFullYear();
-      const weekKey = `${year}-W${weekNumber.toString().padStart(2, '0')}`;
-      
-      const analyzedData: AnalyzedVideo = {
-        ...video,
-        weekKey,
-        thematicConsistency: contentAnalysis.sermonTheme,
-        estimatedNumberOfSongs: (contentAnalysis.keySongHymnList || []).length,
-        songStyleClassification: contentAnalysis.songStyleClassification,
-        keySongHymnList: contentAnalysis.keySongHymnList || [],
-        segments: segmentsWithDurations,
-        ...valueAlignment,
-        ...coherenceAnalysis,
-        channel,
-        daysSinceUpload,
-      };
+    const segmentsWithDurations: ServiceSegment[] = (contentAnalysis.serviceSegments || []).map(segment => {
+        const startSeconds = convertTimeToSeconds(segment.startTime);
+        const endSeconds = convertTimeToSeconds(segment.endTime);
+        const durationInMinutes = Math.round((endSeconds - startSeconds) / 60);
+        return {
+            segmentName: segment.segmentName,
+            startTime: segment.startTime,
+            endTime: segment.endTime,
+            durationInMinutes: durationInMinutes,
+            leader: segment.leader || 'N/A',
+        };
+    });
+    
+    const coherenceAnalysis = await analyzeThematicCoherence({ 
+        sermonTheme: contentAnalysis.sermonTheme, 
+        songList: (contentAnalysis.keySongHymnList || []).map(s => s.title) 
+    });
+    
+    const uploadDate = parseISO(video.uploadDate);
+    const daysSinceUpload = Math.floor((new Date().getTime() - uploadDate.getTime()) / (1000 * 3600 * 24));
+    const weekNumber = getWeek(uploadDate, { weekStartsOn: 1 });
+    const year = uploadDate.getFullYear();
+    const weekKey = `${year}-W${weekNumber.toString().padStart(2, '0')}`;
+    
+    const analyzedData: AnalyzedVideo = {
+      ...video,
+      weekKey,
+      thematicConsistency: contentAnalysis.sermonTheme,
+      estimatedNumberOfSongs: (contentAnalysis.keySongHymnList || []).length,
+      songStyleClassification: contentAnalysis.songStyleClassification,
+      keySongHymnList: contentAnalysis.keySongHymnList || [],
+      segments: segmentsWithDurations,
+      ...valueAlignment,
+      ...coherenceAnalysis,
+      channel,
+      daysSinceUpload,
+    };
 
-      return analyzedData;
-
-    } catch (aiError) {
-      console.error(`AI analysis failed for video ${video.id}:`, aiError);
-      // If AI fails, return null to skip this video from the final results.
+    return analyzedData;
+  });
+  
+  // Using Promise.allSettled to handle potential errors for individual videos
+  // This is a more robust way to handle this than a try/catch in the map
+  const results = await Promise.allSettled(analysisPromises);
+  
+  // We map over the settled results. If a promise was fulfilled, we return its value.
+  // If it was rejected, we log the error and return null, so the UI can filter it out.
+  return results.map(result => {
+    if (result.status === 'fulfilled') {
+      return result.value;
+    } else {
+      console.error(`AI analysis failed for a video:`, result.reason);
       return null;
     }
   });
-  
-  const results = await Promise.all(analysisPromises);
-  // Filter out any null results from failed analyses
-  return results;
 }
