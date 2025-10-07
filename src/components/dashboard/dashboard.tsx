@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import type { AnalyzedVideo } from '@/lib/types';
@@ -138,7 +139,6 @@ export function Dashboard({ data, activeView, onBack }: DashboardProps) {
               key={channel.id}
               channelName={channel.name}
               data={channel.videos}
-              allServicesData={data} // Pass all data for calculating global averages
             />
           ))}
           {(activeView === 'all' || activeView === 'song-trends') && <SongListWidget data={filteredData} />}

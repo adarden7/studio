@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useMemo } from 'react';
@@ -93,13 +94,13 @@ const CustomTooltip = ({ active, payload, label }: any) => {
     return null;
 };
 
-export function ServiceBreakdownChart({ channelName, data, allServicesData }: { channelName: string, data: AnalyzedVideo[], allServicesData: AnalyzedVideo[] }) {
+export function ServiceBreakdownChart({ channelName, data }: { channelName: string, data: AnalyzedVideo[] }) {
 
   const { chartData, chartConfig, allSegmentNames } = useMemo(() => {
     const segmentAverages: { [key: string]: number } = {};
     const segmentCounts: { [key: string]: number } = {};
     
-    allServicesData.forEach(video => {
+    data.forEach(video => {
       video.segments?.forEach(segment => {
         segmentAverages[segment.segmentName] = (segmentAverages[segment.segmentName] || 0) + segment.durationInMinutes;
         segmentCounts[segment.segmentName] = (segmentCounts[segment.segmentName] || 0) + 1;
@@ -147,7 +148,7 @@ export function ServiceBreakdownChart({ channelName, data, allServicesData }: { 
     });
 
     return { chartData, chartConfig: config, allSegmentNames };
-  }, [data, allServicesData]);
+  }, [data]);
 
   return (
     <Card>
