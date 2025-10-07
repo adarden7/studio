@@ -16,7 +16,7 @@ import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
 import { Progress } from '@/components/ui/progress';
-import { Music, Feather, CheckCircle2, Percent, SongChart } from 'lucide-react';
+import { Music, Feather, CheckCircle2, Percent, Music2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 type WeeklySongs = {
@@ -160,7 +160,7 @@ export function SongListWidget({ data }: { data: AnalyzedVideo[] }) {
       </CardHeader>
       <CardContent>
         {sortedWeeks.length > 0 ? (
-          <Accordion type="single" collapsible className="w-full" defaultValue={sortedWeeks[0]}>
+          <Accordion type="multiple" className="w-full" defaultValue={sortedWeeks}>
             {sortedWeeks.map(weekKey => (
               <AccordionItem value={weekKey} key={weekKey}>
                 <AccordionTrigger className="font-semibold text-lg">{weeklySongs[weekKey].weekLabel}</AccordionTrigger>
@@ -359,6 +359,3 @@ export function SongListWidget({ data }: { data: AnalyzedVideo[] }) {
     </Card>
   );
 }
-
-    
-

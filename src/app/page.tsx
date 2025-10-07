@@ -202,23 +202,7 @@ export default function Home() {
                                 </PopoverContent>
                             </Popover>
                         </div>
-                        {uniqueChannels.length > 1 && (
-                            <div>
-                                <Label className="text-xs text-muted-foreground">Channels</Label>
-                                <div className="space-y-2 mt-1">
-                                    {uniqueChannels.map(channel => (
-                                        <div key={channel.id} className="flex items-center space-x-2">
-                                            <Checkbox 
-                                                id={`filter-${channel.id}`} 
-                                                checked={selectedChannelFilters.includes(channel.id)} 
-                                                onCheckedChange={(checked) => handleChannelFilterChange(channel.id, !!checked)}
-                                            />
-                                            <Label htmlFor={`filter-${channel.id}`} className="text-sm font-normal">{channel.name}</Label>
-                                        </div>
-                                    ))}
-                                </div>
-                            </div>
-                        )}
+                        
                         <Button variant="ghost" size="sm" onClick={clearFilters} className="w-full justify-start text-muted-foreground">
                             <X className="mr-2 h-4 w-4" /> Clear Filters
                         </Button>
