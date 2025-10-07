@@ -121,10 +121,8 @@ export default function Home() {
       for (const video of analysisData) {
         // Persist channel data only once per analysis run
         if (video.channel && !persistedChannels.has(video.channel.id)) {
-          // Destructure to avoid saving derived/unwanted fields to the 'channels' collection
-          const { websiteUrl, ...channelData } = video.channel;
-          setChannel(firestore, channelData.id, channelData);
-          persistedChannels.add(channelData.id);
+          setChannel(firestore, video.channel.id, video.channel);
+          persistedChannels.add(video.channel.id);
         }
 
         // Persist raw video data
