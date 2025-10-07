@@ -130,7 +130,7 @@ export default function Home() {
                     </h1>
                 </div>
             </SidebarHeader>
-            <SidebarContent>
+            <SidebarContent className="flex-1">
                 <SidebarMenu>
                     <SidebarGroup>
                         <SidebarMenuItem>
