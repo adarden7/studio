@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useMemo } from 'react';
@@ -43,7 +44,7 @@ export function ContentDeepDiveTable({ data }: { data: AnalyzedVideo[] }) {
         weeklyData.services[video.channel.id] = {};
       }
 
-      // Populate unique weeks
+      // Populate unique weeks from the provided data
       const date = new Date(video.uploadDate);
       const weekNumber = getWeek(date, { weekStartsOn: 1 });
       const year = date.getFullYear();

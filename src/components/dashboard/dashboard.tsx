@@ -75,14 +75,6 @@ export function Dashboard({ data, activeView, onBack }: DashboardProps) {
     
     return servicesByDate;
   }, [data, isCompareMode, primaryChannelId, numberOfServices]);
-  
-  const allServicesData = useMemo(() => {
-       if (!isCompareMode && primaryChannelId) {
-            return data.filter(video => video.channel.id === primaryChannelId);
-       }
-       return data;
-  }, [data, isCompareMode, primaryChannelId]);
-
 
   // Data for multi-chart display
   const channelData = useMemo(() => {
@@ -128,7 +120,7 @@ export function Dashboard({ data, activeView, onBack }: DashboardProps) {
           {(activeView === 'all' || activeView === 'structure') && <ServiceStructureTable data={filteredData} />}
           {(activeView === 'all' || activeView === 'deep-dive') && <ContentDeepDiveTable data={filteredData} />}
           {(activeView === 'all' || activeView === 'trends') && (
-            <SegmentTrendChart data={allServicesData} />
+            <SegmentTrendChart data={filteredData} />
           )}
           {(activeView === 'all' || activeView === 'song-trends') && <SongListWidget data={filteredData} />}
           {(activeView === 'all' || activeView === 'engagement') && <EngagementChart data={filteredData} isCompareMode={isCompareMode} />}
