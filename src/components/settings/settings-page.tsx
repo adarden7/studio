@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import React, { useState, useEffect } from 'react';
@@ -14,6 +15,7 @@ import { Trash2, PlusCircle, Building, Users, Shield, Music } from 'lucide-react
 import { format } from 'date-fns';
 import type { User, WorshipSetSettings } from '@/lib/types';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Badge } from '../ui/badge';
 
 type ChurchInfo = {
   name: string;
@@ -279,12 +281,20 @@ const RolesAndTeamsManagement = () => {
             return;
         }
 
-        const newItem = { id: crypto.randomUUID(), name };
+        const newItem = { id: name.toLowerCase().replace(/\s+/g, '-'), name };
 
         if (type === 'role') {
+            if (roles.some(r => r.id === newItem.id)) {
+                 toast({ variant: 'destructive', title: 'ID already exists', description: `A role with the ID "${newItem.id}" already exists.` });
+                 return;
+            }
             setRoles(prev => [...prev, newItem]);
             toast({ title: 'Role Added', description: `The role "${name}" has been created.` });
         } else {
+            if (teams.some(t => t.id === newItem.id)) {
+                 toast({ variant: 'destructive', title: 'ID already exists', description: `A team with the ID "${newItem.id}" already exists.` });
+                 return;
+            }
             setTeams(prev => [...prev, newItem]);
             toast({ title: 'Team Added', description: `The team "${name}" has been created.` });
         }
@@ -322,7 +332,10 @@ const RolesAndTeamsManagement = () => {
                     <div className="space-y-2 rounded-md border p-2 h-64 overflow-y-auto">
                         {roles.length > 0 ? roles.map(role => (
                             <div key={role.id} className="flex items-center justify-between p-2 rounded-md hover:bg-muted">
-                                <span className="font-medium">{role.name}</span>
+                                <div>
+                                    <span className="font-medium">{role.name}</span>
+                                    <Badge variant="outline" className="ml-2 font-mono">{role.id}</Badge>
+                                </div>
                                 <Button variant="ghost" size="icon" onClick={() => handleDeleteItem('role', role.id)}>
                                     <Trash2 className="h-4 w-4 text-destructive" />
                                     <span className="sr-only">Delete {role.name}</span>
@@ -350,7 +363,10 @@ const RolesAndTeamsManagement = () => {
                      <div className="space-y-2 rounded-md border p-2 h-64 overflow-y-auto">
                         {teams.length > 0 ? teams.map(team => (
                             <div key={team.id} className="flex items-center justify-between p-2 rounded-md hover:bg-muted">
-                                <span className="font-medium">{team.name}</span>
+                                <div>
+                                    <span className="font-medium">{team.name}</span>
+                                    <Badge variant="outline" className="ml-2 font-mono">{team.id}</Badge>
+                                </div>
                                 <Button variant="ghost" size="icon" onClick={() => handleDeleteItem('team', team.id)}>
                                     <Trash2 className="h-4 w-4 text-destructive" />
                                      <span className="sr-only">Delete {team.name}</span>
@@ -496,3 +512,4 @@ export function SettingsPage() {
 }
 
     
+
