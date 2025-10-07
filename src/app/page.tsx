@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
@@ -89,7 +88,7 @@ type AppState = 'initial' | 'loading' | 'selecting' | 'analyzing' | 'displaying'
 export default function Home() {
   const [appState, setAppState] = useState<AppState>('initial');
   const [selectableVideos, setSelectableVideos] = useState<SelectableVideo[]>([]);
-  const [analysisData, setAnalysisData] = useLocalStorage<AnalyzedVideo[] | null>('fmw-analysis-cache', null);
+  const [analysisData, setAnalysisData] = useLocalStorage<(AnalyzedVideo | null)[] | null>('fmw-analysis-cache', null);
   const [loadingMessage, setLoadingMessage] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [activeView, setActiveView] = useState<AnalysisView>('all');
@@ -117,8 +116,10 @@ export default function Home() {
   useEffect(() => {
     if (appState === 'displaying' && analysisData && firestore) {
       const persistedChannels = new Set<string>();
+      
+      const validAnalysisData = analysisData.filter((d): d is AnalyzedVideo => d !== null);
 
-      for (const video of analysisData) {
+      for (const video of validAnalysisData) {
         // Persist channel data only once per analysis run
         if (video.channel && !persistedChannels.has(video.channel.id)) {
           setChannel(firestore, video.channel.id, video.channel);
@@ -236,7 +237,7 @@ export default function Home() {
       
       if (controller.signal.aborted) return;
       
-      if (!data || data.length === 0) {
+      if (!data || data.filter(Boolean).length === 0) {
           throw new Error("Analysis complete, but no valid data was returned. This may be due to API restrictions or data processing issues.");
       }
 
@@ -362,7 +363,10 @@ export default function Home() {
             return <LoadingState message={loadingMessage} onCancel={handleCancel} />;
         case 'displaying':
             if (analysisData) {
-                return <Dashboard data={analysisData} onBack={handleBackToSelection} activeView={activeView} setActiveView={setActiveView} />;
+                const validData = analysisData.filter((d): d is AnalyzedVideo => d !== null);
+                if (validData.length > 0) {
+                    return <Dashboard data={validData} onBack={handleBackToSelection} activeView={activeView} setActiveView={setActiveView} />;
+                }
             }
             return <ErrorState error="No analysis data to display." onRetry={() => handleFetchVideos(false)} onGoToSettings={() => setActiveView('settings')} />;
         case 'error':

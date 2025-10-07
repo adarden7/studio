@@ -1,4 +1,3 @@
-
 'use server';
 
 import type { AnalyzedVideo, RawVideo, Channel, SelectableVideo, ServiceSegment } from '@/lib/types';
@@ -171,7 +170,7 @@ function convertTimeToSeconds(time: string): number {
 }
 
 
-export async function getAnalysisData(videoIds: string[], apiKey: string): Promise<AnalyzedVideo[]> {
+export async function getAnalysisData(videoIds: string[], apiKey: string): Promise<(AnalyzedVideo | null)[]> {
   if (!apiKey) {
     throw new Error('YouTube API key is not configured.');
   }
@@ -261,5 +260,5 @@ export async function getAnalysisData(videoIds: string[], apiKey: string): Promi
   
   const results = await Promise.all(analysisPromises);
   // Filter out any null results from failed analyses
-  return results.filter(Boolean) as AnalyzedVideo[];
+  return results;
 }

@@ -1,5 +1,3 @@
-
-
 'use client';
 
 export type Channel = {
@@ -32,6 +30,8 @@ export type SelectableVideo = {
 
 export type ServiceSegment = {
   segmentName: string;
+  startTime: string;
+  endTime: string;
   durationInMinutes: number;
   leader: string;
 };
@@ -52,14 +52,15 @@ export type AnalysisResult = {
   estimatedNumberOfSongs: number;
   songStyleClassification: 'Traditional' | 'Contemporary' | 'Hybrid';
   keySongHymnList: Song[];
-  segments: ServiceSegment[];
+  serviceSegments: (Omit<ServiceSegment, 'durationInMinutes'>)[];
   coherenceScore: number;
   alignmentRating: 'Low' | 'Medium' | 'High';
   supportingEvidence: string;
 };
 
 export type AnalyzedVideo = RawVideo &
-  Omit<AnalysisResult, 'videoId'> & { // Omit videoId as it's the same as RawVideo's id
+  Omit<AnalysisResult, 'videoId' | 'serviceSegments'> & { // Omit videoId as it's the same as RawVideo's id
+    segments: ServiceSegment[];
     channel: Channel;
     daysSinceUpload: number;
     weekKey: string; // e.g., "2023-W40"
