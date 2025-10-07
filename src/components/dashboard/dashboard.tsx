@@ -64,16 +64,18 @@ export function Dashboard({ data, activeView, onBack }: DashboardProps) {
   }, [uniqueChannelIds, primaryChannelId]);
 
   const filteredData = useMemo(() => {
-    // Data is already sorted by date descending from the parent
-    const servicesByDate = data.slice(0, numberOfServices);
+    // 1. First, get the most recent 'N' services from the entire dataset.
+    // data is pre-sorted by uploadDate descending from the server action.
+    const recentServices = data.slice(0, numberOfServices);
 
+    // 2. If we are NOT in compare mode and have a primary channel,
+    // filter this smaller list of recent services.
     if (!isCompareMode && primaryChannelId) {
-      // In single channel mode, we still want to show the number of services requested,
-      // so we filter all data for the primary channel first, then slice.
-      return data.filter(video => video.channel.id === primaryChannelId).slice(0, numberOfServices);
+      return recentServices.filter(video => video.channel.id === primaryChannelId);
     }
     
-    return servicesByDate;
+    // 3. Otherwise (in compare mode), return all recent services.
+    return recentServices;
   }, [data, isCompareMode, primaryChannelId, numberOfServices]);
 
   // Data for multi-chart display
