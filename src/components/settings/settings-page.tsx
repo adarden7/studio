@@ -206,7 +206,11 @@ export function SettingsPage() {
                                 <div>
                                     <Label className="text-xs text-muted-foreground">User Name</Label>
                                     <p className="font-semibold">{user.name}</p>
-                                    <p className="text-xs text-muted-foreground">Added: {format(new Date(user.createdAt), "MMM d, yyyy")}</p>
+                                    {user.createdAt && (
+                                        <p className="text-xs text-muted-foreground">
+                                            Added: {format(new Date(user.createdAt), "MMM d, yyyy")}
+                                        </p>
+                                    )}
                                 </div>
                                 <div className="space-y-2">
                                     <Label htmlFor={`teams-${user.id}`} className="text-xs text-muted-foreground">Teams</Label>
