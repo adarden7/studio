@@ -11,6 +11,7 @@ import { useToast } from '@/hooks/use-toast';
 import { SidebarTrigger } from '../ui/sidebar';
 import { MultiSelect } from '../ui/multi-select';
 import { Trash2, PlusCircle } from 'lucide-react';
+import { format } from 'date-fns';
 
 type ChurchInfo = {
   name: string;
@@ -41,6 +42,7 @@ type User = {
     name: string;
     teams: string[];
     roles: string[];
+    createdAt: string;
 };
 
 const AVAILABLE_TEAMS = [
@@ -91,6 +93,7 @@ export function SettingsPage() {
         name: newUserName.trim(),
         teams: [],
         roles: [],
+        createdAt: new Date().toISOString(),
     };
     setUsers(prev => [...prev, newUser]);
     setNewUserName('');
@@ -194,13 +197,16 @@ export function SettingsPage() {
                 </div>
                 
                 <div className="space-y-4">
-                    <h3 className="text-lg font-medium">User List</h3>
-                    {users.length > 0 ? users.map(user => (
-                        <div key={user.id} className="grid grid-cols-[1fr_auto] items-center gap-4 rounded-lg border p-4">
-                           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
+                  <h3 className="text-lg font-medium">User List</h3>
+                  {users.length > 0 ? (
+                    <div className="space-y-4">
+                      {users.map(user => (
+                          <div key={user.id} className="grid grid-cols-[1fr_auto] items-start gap-4 rounded-lg border p-4">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-[1fr_1.5fr_1.5fr] gap-4 items-start">
                                 <div>
                                     <Label className="text-xs text-muted-foreground">User Name</Label>
                                     <p className="font-semibold">{user.name}</p>
+                                    <p className="text-xs text-muted-foreground">Added: {format(new Date(user.createdAt), "MMM d, yyyy")}</p>
                                 </div>
                                 <div className="space-y-2">
                                     <Label htmlFor={`teams-${user.id}`} className="text-xs text-muted-foreground">Teams</Label>
@@ -222,17 +228,19 @@ export function SettingsPage() {
                                         placeholder="Select roles..."
                                     />
                                 </div>
-                           </div>
-                            <div>
-                                <Button variant="ghost" size="icon" onClick={() => handleDeleteUser(user.id)}>
-                                    <Trash2 className="h-4 w-4 text-destructive" />
-                                    <span className="sr-only">Delete user</span>
-                                </Button>
                             </div>
-                        </div>
-                    )) : (
-                        <p className="text-center text-sm text-muted-foreground">No users added yet. Add a user above to get started.</p>
-                    )}
+                              <div className="flex items-center h-full">
+                                  <Button variant="ghost" size="icon" onClick={() => handleDeleteUser(user.id)}>
+                                      <Trash2 className="h-4 w-4 text-destructive" />
+                                      <span className="sr-only">Delete user</span>
+                                  </Button>
+                              </div>
+                          </div>
+                      ))}
+                    </div>
+                  ) : (
+                      <p className="text-center text-sm text-muted-foreground">No users added yet. Add a user above to get started.</p>
+                  )}
                 </div>
                 
                  <div className="flex justify-end pt-4">
