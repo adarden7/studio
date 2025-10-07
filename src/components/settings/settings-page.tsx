@@ -1,7 +1,7 @@
 
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useLocalStorage } from '@/hooks/use-local-storage';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
 import { SidebarTrigger } from '../ui/sidebar';
 import { MultiSelect, type MultiSelectOption } from '../ui/multi-select';
-import { Trash2, PlusCircle, Building, Users, Tag, Shield } from 'lucide-react';
+import { Trash2, PlusCircle, Building, Users, Shield } from 'lucide-react';
 import { format } from 'date-fns';
 import type { User } from '@/lib/types';
 
@@ -47,6 +47,32 @@ const INITIAL_CHURCH_STATE: ChurchInfo = {
     facebook: '',
   },
 };
+
+const INITIAL_ROLES: Role[] = [
+    { id: 'sr-pastor', name: 'Senior Pastor' },
+    { id: 'worship-elder', name: 'Worship Elder' },
+    { id: 'worship-director', name: 'Worship Director' },
+    { id: 'video-director', name: 'Video & Streaming Director' },
+    { id: 'praise-leader', name: 'Praise Leader' },
+    { id: 'sound-director', name: 'Sound Director' },
+    { id: 'lead-worship-coord', name: 'Lead Worship Coordinator' },
+    { id: 'visual-arts-director', name: 'Visual Arts Director' },
+    { id: 'music-director', name: 'Music Director' },
+    { id: 'worship-coord', name: 'Worship Coordinator' },
+    { id: 'praise-singer', name: 'Praise Singer' },
+];
+
+const INITIAL_TEAMS: Team[] = [
+    { id: 'sound-team', name: 'Sound Team' },
+    { id: 'creative-arts-team', name: 'Creative Arts Team' },
+    { id: 'praise-team-1', name: 'Praise Team 1' },
+    { id: 'praise-team-2', name: 'Praise Team 2' },
+    { id: 'praise-team-3', name: 'Praise Team 3' },
+    { id: 'instrumental-team-1', name: 'Instrumental Team 1' },
+    { id: 'instrumental-team-2', name: 'Instrumental Team 2' },
+    { id: 'instrumental-team-3', name: 'Instrumental Team 3' },
+];
+
 
 const ChurchInfoForm = () => {
   const [churchInfo, setChurchInfo] = useLocalStorage<ChurchInfo>('church-info', INITIAL_CHURCH_STATE);
@@ -111,8 +137,8 @@ const ChurchInfoForm = () => {
 
 const UserManagement = () => {
     const [users, setUsers] = useLocalStorage<User[]>('fmw-users', []);
-    const [roles] = useLocalStorage<Role[]>('fmw-roles', []);
-    const [teams] = useLocalStorage<Team[]>('fmw-teams', []);
+    const [roles] = useLocalStorage<Role[]>('fmw-roles', INITIAL_ROLES);
+    const [teams] = useLocalStorage<Team[]>('fmw-teams', INITIAL_TEAMS);
 
     const [newUserName, setNewUserName] = useState('');
     const { toast } = useToast();
@@ -221,8 +247,8 @@ const UserManagement = () => {
 }
 
 const RolesAndTeamsManagement = () => {
-    const [roles, setRoles] = useLocalStorage<Role[]>('fmw-roles', []);
-    const [teams, setTeams] = useLocalStorage<Team[]>('fmw-teams', []);
+    const [roles, setRoles] = useLocalStorage<Role[]>('fmw-roles', INITIAL_ROLES);
+    const [teams, setTeams] = useLocalStorage<Team[]>('fmw-teams', INITIAL_TEAMS);
     const [newItemName, setNewItemName] = useState({ role: '', team: '' });
     const { toast } = useToast();
 
@@ -273,12 +299,13 @@ const RolesAndTeamsManagement = () => {
                         />
                         <Button onClick={() => handleAddItem('role')}><PlusCircle className="mr-2 h-4 w-4" />Add Role</Button>
                     </div>
-                    <div className="space-y-2 rounded-md border p-2">
+                    <div className="space-y-2 rounded-md border p-2 h-64 overflow-y-auto">
                         {roles.length > 0 ? roles.map(role => (
                             <div key={role.id} className="flex items-center justify-between p-2 rounded-md hover:bg-muted">
                                 <span className="font-medium">{role.name}</span>
                                 <Button variant="ghost" size="icon" onClick={() => handleDeleteItem('role', role.id)}>
                                     <Trash2 className="h-4 w-4 text-destructive" />
+                                    <span className="sr-only">Delete {role.name}</span>
                                 </Button>
                             </div>
                         )) : <p className="text-center text-sm text-muted-foreground p-4">No roles created yet.</p>}
@@ -300,12 +327,13 @@ const RolesAndTeamsManagement = () => {
                         />
                         <Button onClick={() => handleAddItem('team')}><PlusCircle className="mr-2 h-4 w-4" />Add Team</Button>
                     </div>
-                     <div className="space-y-2 rounded-md border p-2">
+                     <div className="space-y-2 rounded-md border p-2 h-64 overflow-y-auto">
                         {teams.length > 0 ? teams.map(team => (
                             <div key={team.id} className="flex items-center justify-between p-2 rounded-md hover:bg-muted">
                                 <span className="font-medium">{team.name}</span>
                                 <Button variant="ghost" size="icon" onClick={() => handleDeleteItem('team', team.id)}>
                                     <Trash2 className="h-4 w-4 text-destructive" />
+                                     <span className="sr-only">Delete {team.name}</span>
                                 </Button>
                             </div>
                         )) : <p className="text-center text-sm text-muted-foreground p-4">No teams created yet.</p>}
@@ -361,7 +389,7 @@ export function SettingsPage() {
                 <h2 className="text-3xl font-bold tracking-tight">Settings</h2>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-[200px_1fr] gap-8 items-start">
-                <nav className="space-y-2">
+                <nav className="space-y-2 md:sticky md:top-24">
                    <NavButton view="church" label="Church Info" icon={Building} />
                    <NavButton view="users" label="Users" icon={Users} />
                    <NavButton view="roles-teams" label="Roles & Teams" icon={Shield} />
@@ -376,5 +404,3 @@ export function SettingsPage() {
         </div>
     );
 }
-
-    
