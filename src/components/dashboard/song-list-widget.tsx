@@ -8,7 +8,6 @@ import { useLocalStorage } from '@/hooks/use-local-storage';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { getWeek, startOfWeek, format } from 'date-fns';
-import Image from 'next/image';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar, LabelList } from 'recharts';
 import { ChartContainer, ChartTooltipContent } from '@/components/ui/chart';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -16,7 +15,7 @@ import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
 import { Progress } from '@/components/ui/progress';
-import { Music, Feather, CheckCircle2, Percent, Music2 } from 'lucide-react';
+import { Music, CheckCircle2, Percent, Users, GitBranch } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 type WeeklySongs = {
@@ -29,6 +28,11 @@ type WeeklySongs = {
       coherenceScore: number;
       songStyleClassification: 'Traditional' | 'Contemporary' | 'Hybrid';
       songs: Song[];
+      channel: {
+        id: string;
+        name: string;
+        avatarUrl: string;
+      }
     }[];
   };
 };
@@ -74,7 +78,7 @@ export function SongListWidget({ data }: { data: AnalyzedVideo[] }) {
   const [worshipSettings] = useLocalStorage<WorshipSetSettings>('fmw-worship-settings', INITIAL_WORSHIP_SETTINGS);
   
   const praiseLeaders = useMemo(() => 
-    users.filter(u => u.roles.includes('praise_leader'))
+    users.filter(u => u.roles.includes('praise-leader'))
   , [users]);
 
   const handleAssignmentChange = (videoId: string, type: 'praiseLeaderId' | 'praiseTeam', value: string) => {
@@ -131,6 +135,7 @@ export function SongListWidget({ data }: { data: AnalyzedVideo[] }) {
         coherenceScore: video.coherenceScore,
         songStyleClassification: video.songStyleClassification,
         songs: video.keySongHymnList,
+        channel: video.channel,
       });
       // Sort services within the week by date
       acc[weekKey].services.sort((a,b) => data.find(v => v.id === b.videoId)!.uploadDate.localeCompare(data.find(v => v.id === a.videoId)!.uploadDate));
@@ -142,7 +147,7 @@ export function SongListWidget({ data }: { data: AnalyzedVideo[] }) {
   const sortedWeeks = Object.keys(weeklySongs).sort().reverse();
   
   const MetricDisplay = ({ icon: Icon, title, value, subValue, colorClass }: { icon: React.ElementType, title: string, value: string | React.ReactNode, subValue?: string | React.ReactNode, colorClass?: string }) => (
-    <div className="flex flex-col items-center justify-center text-center p-3 rounded-lg border bg-background/50 h-full">
+    <div className="flex flex-col items-center justify-center text-center p-3 rounded-lg border bg-card/50 h-full">
       <div className="flex items-center gap-2 mb-1">
         <Icon className={cn("size-5", colorClass ?? 'text-primary')} />
         <p className="text-sm font-medium">{title}</p>
@@ -170,7 +175,9 @@ export function SongListWidget({ data }: { data: AnalyzedVideo[] }) {
                         const serviceAssignments = assignments[service.videoId] || {};
                         const newSongsInServiceCount = service.songs.filter(s => (songFrequency.get(s.title) || 0) <= NEW_SONG_THRESHOLD).length;
                         
-                        const newSongAdherence = newSongsInServiceCount <= worshipSettings.newSongsPerWeek ? 100 : (worshipSettings.newSongsPerWeek / newSongsInServiceCount) * 100;
+                        const newSongAdherence = newSongsInServiceCount <= worshipSettings.newSongsPerWeek 
+                          ? 100 
+                          : Math.max(0, (1 - (newSongsInServiceCount - worshipSettings.newSongsPerWeek) / worshipSettings.newSongsPerWeek)) * 100;
                         
                         const genreCounts = service.songs.reduce((acc, song) => {
                             acc[song.genre] = (acc[song.genre] || 0) + 1;
@@ -244,7 +251,7 @@ export function SongListWidget({ data }: { data: AnalyzedVideo[] }) {
                                     subValue={<Progress value={service.coherenceScore} className="h-2 w-24 mx-auto mt-1" />}
                                     colorClass={service.coherenceScore > 85 ? 'text-green-500' : service.coherenceScore > 60 ? 'text-yellow-500' : 'text-destructive'}
                                />
-                                <div className="flex flex-col items-center justify-center text-center p-3 rounded-lg border bg-background/50 h-full">
+                                <div className="flex flex-col items-center justify-center text-center p-3 rounded-lg border bg-card/50 h-full">
                                      <div className="flex items-center gap-2 mb-1">
                                         <Percent className="size-5 text-primary" />
                                         <p className="text-sm font-medium">Genre Mix</p>
@@ -276,7 +283,7 @@ export function SongListWidget({ data }: { data: AnalyzedVideo[] }) {
                                     value={`${newSongsInServiceCount}`}
                                     subValue={
                                         <div className="flex flex-col items-center justify-center gap-1">
-                                            <span className="font-semibold">{cumulativeNewSongsCount} new songs this period</span>
+                                            <span>{cumulativeNewSongsCount} new songs this period</span>
                                             <span>Weekly Adherence: {newSongAdherence.toFixed(0)}%</span>
                                         </div>
                                     }
@@ -295,6 +302,7 @@ export function SongListWidget({ data }: { data: AnalyzedVideo[] }) {
                                                 <TableHead>Song Title</TableHead>
                                                 <TableHead>Genre</TableHead>
                                                 <TableHead>BPM</TableHead>
+                                                <TableHead>Adoration/Revelation</TableHead>
                                                 <TableHead>Key Themes</TableHead>
                                                 <TableHead>Status</TableHead>
                                             </TableRow>
@@ -307,6 +315,7 @@ export function SongListWidget({ data }: { data: AnalyzedVideo[] }) {
                                                     <TableCell className="font-medium">{song.title}</TableCell>
                                                     <TableCell>{song.genre}</TableCell>
                                                     <TableCell>{song.bpm}</TableCell>
+                                                    <TableCell>{song.adorationRevelation}</TableCell>
                                                     <TableCell>
                                                         <div className="flex flex-wrap gap-1">
                                                             {song.keyThemes.map(theme => <Badge key={theme} variant="secondary">{theme}</Badge>)}

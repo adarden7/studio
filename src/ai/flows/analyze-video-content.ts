@@ -17,6 +17,7 @@ const SongSchema = z.object({
   bpm: z.number().describe("The Beats Per Minute (BPM) of the song, as a measure of intensity."),
   theologicalConsistency: z.enum(['High', 'Medium', 'Low']).describe("How consistent the song's theology is with mainstream Christian doctrine."),
   keyThemes: z.array(z.string()).describe("A list of key lyrical or theological themes in the song."),
+  adorationRevelation: z.enum(['Adoration', 'Revelation', 'Both']).describe("Classification of the song's lyrical direction. 'Adoration' means sung TO God (typical of CCM). 'Revelation' means sung ABOUT God to others (typical of hymns). 'Both' means it contains elements of both."),
 });
 
 const AnalyzeVideoContentInputSchema = z.object({
@@ -53,7 +54,7 @@ Provide the following information:
 - Thematic Consistency: A single keyword/phrase identifying the main sermon or service topic (e.g., \"Faith,\" \"Community,\" \"Easter\").
 - Estimated Number of Songs: A count of the distinct songs/hymns mentioned or implied (e.g., 4).
 - Song Style Classification: Categorization as \"Traditional,\" \"Contemporary,\" or \"Hybrid.\"
-- Key Song/Hymn List: A list of the key songs used, including for each song: its genre, estimated BPM, theological consistency, and key themes.
+- Key Song/Hymn List: A list of the key songs used, including for each song: its genre, estimated BPM, theological consistency, key themes, and the 'adorationRevelation' classification. For 'adorationRevelation', determine if the song is lyrically directed TO God (Adoration), ABOUT God to the congregation (Revelation), or Both.
 
 Ensure your response is accurate and well-formatted. Return a valid JSON object. Do not include any other text.
 `,

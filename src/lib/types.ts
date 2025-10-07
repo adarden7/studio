@@ -37,6 +37,7 @@ export type Song = {
   bpm: number;
   theologicalConsistency: 'High' | 'Medium' | 'Low';
   keyThemes: string[];
+  adorationRevelation: 'Adoration' | 'Revelation' | 'Both';
 };
 
 export type AnalysisResult = {
