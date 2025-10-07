@@ -14,6 +14,8 @@ import Image from 'next/image';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { parse as parseDuration } from 'tinyduration';
 import { RefreshCw } from 'lucide-react';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { List } from 'lucide-react';
 
 type VideoSelectionProps = {
   videos: SelectableVideo[];
@@ -23,10 +25,12 @@ type VideoSelectionProps = {
 };
 
 type DurationFilter = 'all' | 'under60' | 'over60';
+type SelectionStep = 'selecting' | 'confirming';
 
 export function VideoSelection({ videos, onAnalyze, onCancel, onRefresh }: VideoSelectionProps) {
   const [selectedVideoIds, setSelectedVideoIds] = useState<string[]>([]);
   const [durationFilter, setDurationFilter] = useState<DurationFilter>('all');
+  const [step, setStep] = useState<SelectionStep>('selecting');
 
   const filteredVideos = useMemo(() => {
     if (durationFilter === 'all') {
@@ -46,6 +50,10 @@ export function VideoSelection({ videos, onAnalyze, onCancel, onRefresh }: Video
       }
     });
   }, [videos, durationFilter]);
+  
+  const selectedVideoDetails = useMemo(() => {
+    return videos.filter(v => selectedVideoIds.includes(v.id));
+  }, [videos, selectedVideoIds]);
 
   const handleToggle = (videoId: string) => {
     setSelectedVideoIds(prev =>
@@ -63,11 +71,51 @@ export function VideoSelection({ videos, onAnalyze, onCancel, onRefresh }: Video
     }
   };
 
-  const handleAnalyzeClick = () => {
+  const handleConfirmClick = () => {
     if (selectedVideoIds.length > 0) {
-      onAnalyze(selectedVideoIds);
+      setStep('confirming');
     }
   };
+  
+  const handleAnalyzeClick = () => {
+    onAnalyze(selectedVideoIds);
+  }
+
+  if (step === 'confirming') {
+    return (
+       <Card className="w-full max-w-4xl mx-auto animate-in fade-in-50 duration-500">
+         <CardHeader>
+           <CardTitle>Confirm Selection</CardTitle>
+           <CardDescription>
+             You are about to analyze the following {selectedVideoDetails.length} service(s).
+           </CardDescription>
+         </CardHeader>
+         <CardContent>
+            <Alert>
+                <List className="h-4 w-4" />
+                <AlertTitle>Services to be Analyzed</AlertTitle>
+                <AlertDescription>
+                  <ul className="list-disc pl-5 mt-2 text-sm">
+                    {selectedVideoDetails.map(video => (
+                        <li key={video.id}>
+                          {video.title} ({format(new Date(video.uploadDate), 'MMM d')})
+                          <p className="font-mono text-xs text-muted-foreground">{video.id}</p>
+                        </li>
+                    ))}
+                  </ul>
+                </AlertDescription>
+            </Alert>
+         </CardContent>
+         <CardFooter className="flex justify-between">
+            <Button variant="outline" onClick={() => setStep('selecting')}>Back</Button>
+            <Button onClick={handleAnalyzeClick}>
+              Proceed to Analyze
+            </Button>
+         </CardFooter>
+       </Card>
+    )
+  }
+
 
   return (
     <Card className="w-full max-w-4xl mx-auto animate-in fade-in-50 duration-500">
@@ -142,7 +190,7 @@ export function VideoSelection({ videos, onAnalyze, onCancel, onRefresh }: Video
       </CardContent>
       <CardFooter className="flex justify-between items-center">
         <Button variant="ghost" onClick={onCancel}>Cancel</Button>
-        <Button onClick={handleAnalyzeClick} disabled={selectedVideoIds.length === 0}>
+        <Button onClick={handleConfirmClick} disabled={selectedVideoIds.length === 0}>
           Analyze {selectedVideoIds.length} Selected Service{selectedVideoIds.length !== 1 ? 's' : ''}
         </Button>
       </CardFooter>

@@ -9,7 +9,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Sidebar, SidebarContent, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarGroup } from '@/components/ui/sidebar';
-import { AreaChart, ListVideo, Music4, Telescope, Layers, ClipboardCheck, TrendingUp, Settings, BarChart3, AlertTriangle, Loader2 } from 'lucide-react';
+import { AreaChart, ListVideo, Music4, Telescope, Layers, ClipboardCheck, TrendingUp, Settings, BarChart3, AlertTriangle, Loader2, Database } from 'lucide-react';
 import { useSidebar } from '@/components/ui/sidebar';
 import { useLocalStorage } from '@/hooks/use-local-storage';
 import { getAnalysisData, getSelectableVideos } from './actions/dashboard.actions';
@@ -79,8 +79,8 @@ const ErrorState = ({ error, onRetry, onGoToSettings }: { error: string, onRetry
 );
 
 
-type AnalysisView = 'all' | 'deep-dive' | 'engagement' | 'song-trends' | 'structure' | 'scorecard' | 'trends' | 'settings';
-type AppState = 'initial' | 'selecting' | 'loading' | 'analyzing' | 'displaying' | 'error';
+type AnalysisView = 'all' | 'deep-dive' | 'engagement' | 'song-trends' | 'structure' | 'scorecard' | 'trends' | 'settings' | 'raw-data';
+type AppState = 'initial' | 'loading' | 'selecting' | 'analyzing' | 'displaying' | 'error';
 
 export default function Home() {
   const [appState, setAppState] = useState<AppState>('initial');
@@ -179,11 +179,12 @@ export default function Home() {
       
       if (controller.signal.aborted) return;
       
-      if (data.length === 0) {
-          throw new Error("Analysis completed, but no valid data was returned. This may be due to API restrictions or data processing issues.");
+      if (!data || data.length === 0) {
+          throw new Error("Analysis complete, but no valid data was returned. This may be due to API restrictions or data processing issues.");
       }
 
       setAnalysisData(data);
+      setActiveView('all');
       setAppState('displaying');
     } catch (e: any) {
       if (e.name === 'AbortError') {
@@ -269,6 +270,9 @@ export default function Home() {
                  <SidebarMenu className="mt-auto">
                     <SidebarGroup>
                         <SidebarMenuItem>
+                            <SidebarMenuButton isActive={activeView === 'raw-data'} onClick={() => setActiveView('raw-data')} tooltip={collapsible ? 'Raw Data' : undefined}><Database />Raw Data</SidebarMenuButton>
+                        </SidebarMenuItem>
+                        <SidebarMenuItem>
                             <SidebarMenuButton isActive={activeView === 'settings'} onClick={() => setActiveView('settings')} tooltip={collapsible ? 'Settings' : undefined}><Settings />Settings</SidebarMenuButton>
                         </SidebarMenuItem>
                     </SidebarGroup>
@@ -298,7 +302,7 @@ export default function Home() {
             return <LoadingState message={loadingMessage} onCancel={handleCancel} />;
         case 'displaying':
             if (analysisData) {
-                return <Dashboard data={analysisData} onBack={handleBackToSelection} activeView={activeView} />;
+                return <Dashboard data={analysisData} onBack={handleBackToSelection} activeView={activeView} setActiveView={setActiveView} />;
             }
             return <ErrorState error="No analysis data to display." onRetry={() => handleFetchVideos(false)} onGoToSettings={() => setActiveView('settings')} />;
         case 'error':
