@@ -8,7 +8,6 @@ import { useMemo } from 'react';
 
 type ChartProps = {
   data: AnalyzedVideo[];
-  isCompareMode: boolean;
 };
 
 const chartConfig = {
@@ -22,10 +21,10 @@ const chartConfig = {
   },
 };
 
-export function EngagementChart({ data, isCompareMode }: ChartProps) {
+export function EngagementChart({ data }: ChartProps) {
   const chartData = useMemo(() => {
     const groupedData = data.reduce((acc, video) => {
-      const key = isCompareMode ? video.channel.name : video.thematicConsistency;
+      const key = video.channel.name;
       if (!acc[key]) {
         acc[key] = { group: key, viewCount: 0, commentCount: 0 };
       }
@@ -35,17 +34,14 @@ export function EngagementChart({ data, isCompareMode }: ChartProps) {
     }, {} as Record<string, { group: string; viewCount: number; commentCount: number }>);
 
     return Object.values(groupedData).sort((a,b) => b.viewCount - a.viewCount);
-  }, [data, isCompareMode]);
+  }, [data]);
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Engagement vs. {isCompareMode ? 'Channel' : 'Theme'}</CardTitle>
+        <CardTitle>Engagement vs. Channel</CardTitle>
         <CardDescription>
-          {isCompareMode 
-            ? "Total views and comments for the last 10 videos, grouped by channel."
-            : "Total views and comments for the selected services, grouped by theme."
-          }
+          Total views and comments for all analyzed services, grouped by channel.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -82,7 +78,7 @@ export function EngagementChart({ data, isCompareMode }: ChartProps) {
               dataKey="commentCount" 
               stackId="a" 
               fill="var(--color-commentCount)" 
-              radius={isCompareMode ? [0, 0, 0, 0] : [4, 4, 0, 0]}
+              radius={[0, 0, 0, 0]}
             />
           </BarChart>
         </ChartContainer>
