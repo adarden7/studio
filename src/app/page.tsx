@@ -2,8 +2,9 @@
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
-import type { AnalyzedVideo, ApiSettings } from '@/lib/types';
+import type { AnalyzedVideo, ApiSettings, SelectableVideo } from '@/lib/types';
 import { Dashboard } from '@/components/dashboard/dashboard';
+import { VideoSelection } from '@/components/dashboard/video-selection';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -11,10 +12,9 @@ import { Sidebar, SidebarContent, SidebarHeader, SidebarMenu, SidebarMenuButton,
 import { AreaChart, ListVideo, Music4, Telescope, Layers, ClipboardCheck, TrendingUp, Settings, BarChart3, AlertTriangle, Loader2 } from 'lucide-react';
 import { useSidebar } from '@/components/ui/sidebar';
 import { useLocalStorage } from '@/hooks/use-local-storage';
-import { getAnalysisData, getVideosByChannelIds } from './actions/dashboard.actions';
+import { getAnalysisData, getSelectableVideos } from './actions/dashboard.actions';
 import { SettingsPage } from '@/components/settings/settings-page';
 import { INITIAL_API_SETTINGS } from '@/lib/initial-data';
-
 
 const LoadingSkeleton = () => (
   <div className="space-y-8">
@@ -48,7 +48,7 @@ const InitialState = ({ onGoToSettings }: { onGoToSettings: () => void }) => (
     </Card>
 );
 
-const LoadingState = ({ message, onCancel }: { message: string, onCancel: () => void }) => (
+const LoadingState = ({ message, onCancel }: { message: string, onCancel?: () => void }) => (
     <Card className="w-full max-w-lg mx-auto">
         <CardHeader className="text-center">
             <CardTitle>Fetching & Analyzing Data</CardTitle>
@@ -57,7 +57,7 @@ const LoadingState = ({ message, onCancel }: { message: string, onCancel: () => 
         <CardContent className="flex flex-col items-center justify-center space-y-4">
             <Loader2 className="h-8 w-8 animate-spin text-primary" />
             <p className="text-sm text-muted-foreground">{message}</p>
-            <Button variant="outline" onClick={onCancel}>Cancel</Button>
+            {onCancel && <Button variant="outline" onClick={onCancel}>Cancel</Button>}
         </CardContent>
     </Card>
 );
@@ -80,10 +80,12 @@ const ErrorState = ({ error, onRetry, onGoToSettings }: { error: string, onRetry
 
 
 type AnalysisView = 'all' | 'deep-dive' | 'engagement' | 'song-trends' | 'structure' | 'scorecard' | 'trends' | 'settings';
+type AppState = 'initial' | 'selecting' | 'loading' | 'analyzing' | 'displaying' | 'error';
 
 export default function Home() {
+  const [appState, setAppState] = useState<AppState>('initial');
+  const [selectableVideos, setSelectableVideos] = useState<SelectableVideo[]>([]);
   const [analysisData, setAnalysisData] = useState<AnalyzedVideo[] | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
   const [loadingMessage, setLoadingMessage] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [activeView, setActiveView] = useState<AnalysisView>('all');
@@ -91,72 +93,105 @@ export default function Home() {
   const [apiSettings] = useLocalStorage<ApiSettings>('fmw-api-settings', INITIAL_API_SETTINGS);
   const abortControllerRef = useRef<AbortController | null>(null);
 
-  const fetchData = useCallback(async () => {
+  const handleFetchVideos = useCallback(async () => {
     if (abortControllerRef.current) {
         abortControllerRef.current.abort();
     }
-    abortControllerRef.current = new AbortController();
-    const signal = abortControllerRef.current.signal;
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
 
-    setIsLoading(true);
+    setAppState('loading');
     setError(null);
-    setAnalysisData(null);
+    setSelectableVideos([]);
     
     const { youtubeApiKey, channelIds } = apiSettings;
 
     if (!youtubeApiKey || channelIds.length === 0) {
-        setIsLoading(false);
-        return; // Don't fetch if key or channels are missing
+        setAppState('initial');
+        return; 
     }
     
     try {
       setLoadingMessage('Fetching video list from YouTube...');
-      const videoIds = await getVideosByChannelIds(channelIds, youtubeApiKey);
+      const videos = await getSelectableVideos(channelIds, youtubeApiKey);
 
-      if (signal.aborted) return;
+      if (controller.signal.aborted) return;
 
-      if (videoIds.length === 0) {
-        throw new Error("No recent videos found for the provided channel(s). Check the channel IDs or try a different date range.");
+      if (videos.length === 0) {
+        throw new Error("No videos found in the last 30 days for the provided channel(s).");
       }
 
-      setLoadingMessage(`Found ${videoIds.length} videos. Analyzing content... (this can take a moment)`);
+      setSelectableVideos(videos);
+      setAppState('selecting');
+    } catch (e: any) {
+       if (e.name !== 'AbortError') {
+         console.error(e);
+         setError(e.message || 'An unknown error occurred while fetching videos.');
+         setAppState('error');
+       }
+    } finally {
+        setLoadingMessage('');
+    }
+  }, [apiSettings]);
+
+  const handleAnalyzeVideos = useCallback(async (videoIds: string[]) => {
+    if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+    }
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+
+    setAppState('analyzing');
+    setError(null);
+    setAnalysisData(null);
+    
+    const { youtubeApiKey } = apiSettings;
+    
+    try {
+      setLoadingMessage(`Analyzing ${videoIds.length} selected video(s)... (this can take a moment)`);
       const data = await getAnalysisData(videoIds, youtubeApiKey);
       
-      if (signal.aborted) return;
+      if (controller.signal.aborted) return;
       
       if (data.length === 0) {
           throw new Error("Analysis completed, but no valid data was returned. This may be due to API restrictions or data processing issues.");
       }
 
       setAnalysisData(data);
+      setAppState('displaying');
     } catch (e: any) {
       if (e.name === 'AbortError') {
-        console.log('Fetch aborted');
+        console.log('Analysis aborted');
         setError('Analysis was cancelled.');
       } else {
         console.error(e);
-        setError(e.message || 'An unknown error occurred during data fetching and analysis.');
+        setError(e.message || 'An unknown error occurred during data analysis.');
       }
+      setAppState('error');
     } finally {
-      setIsLoading(false);
-      setLoadingMessage('');
+        setLoadingMessage('');
     }
   }, [apiSettings]);
 
-  useEffect(() => {
-    fetchData();
 
-    return () => {
-        if (abortControllerRef.current) {
-            abortControllerRef.current.abort();
-        }
-    }
-  }, [fetchData]);
+  useEffect(() => {
+    // When settings change, go back to the initial state to prompt a new video fetch.
+    setAppState('initial');
+    setAnalysisData(null);
+    setSelectableVideos([]);
+  }, [apiSettings]);
 
   const handleCancel = () => {
     if (abortControllerRef.current) {
         abortControllerRef.current.abort();
     }
+    setAppState('initial');
+    setError('Operation was cancelled.');
+  }
+
+  const handleBackToSelection = () => {
+    setAnalysisData(null);
+    setAppState('selecting');
   }
 
 
@@ -216,22 +251,42 @@ export default function Home() {
 
   const renderContent = () => {
     if (activeView === 'settings') {
-      return <SettingsPage onSettingsChanged={fetchData} />;
+      return <SettingsPage onSettingsChanged={() => { setAppState('initial'); setActiveView('all'); }} />;
     }
 
-    if (isLoading) {
-      return loadingMessage ? <LoadingState message={loadingMessage} onCancel={handleCancel} /> : <LoadingSkeleton />;
+    switch (appState) {
+        case 'initial':
+            const { youtubeApiKey, channelIds } = apiSettings;
+            if (!youtubeApiKey || channelIds.length === 0) {
+                 return <InitialState onGoToSettings={() => setActiveView('settings')} />;
+            }
+            return (
+                <Card className="w-full max-w-lg mx-auto">
+                    <CardHeader className="text-center">
+                        <CardTitle>Ready to Analyze</CardTitle>
+                        <CardDescription>Fetch videos from the last 30 days from your configured channels to begin.</CardDescription>
+                    </CardHeader>
+                    <CardContent className="flex justify-center">
+                        <Button onClick={handleFetchVideos}>Fetch Videos</Button>
+                    </CardContent>
+                </Card>
+            );
+        case 'loading':
+            return <LoadingState message={loadingMessage} onCancel={handleCancel} />;
+        case 'selecting':
+             return <VideoSelection videos={selectableVideos} onAnalyze={handleAnalyzeVideos} onCancel={handleCancel} />;
+        case 'analyzing':
+            return <LoadingState message={loadingMessage} onCancel={handleCancel} />;
+        case 'displaying':
+            if (analysisData) {
+                return <Dashboard data={analysisData} onBack={handleBackToSelection} activeView={activeView} />;
+            }
+            return <ErrorState error="No analysis data to display." onRetry={handleFetchVideos} onGoToSettings={() => setActiveView('settings')} />;
+        case 'error':
+             return <ErrorState error={error || 'An unknown error occurred.'} onRetry={handleFetchVideos} onGoToSettings={() => setActiveView('settings')} />;
+        default:
+            return <LoadingSkeleton />;
     }
-    
-    if (error) {
-      return <ErrorState error={error} onRetry={fetchData} onGoToSettings={() => setActiveView('settings')} />;
-    }
-
-    if (!analysisData) {
-      return <InitialState onGoToSettings={() => setActiveView('settings')} />;
-    }
-    
-    return <Dashboard data={analysisData} activeView={activeView} />;
   }
 
 

@@ -14,7 +14,7 @@ import { SongListWidget } from './song-list-widget';
 import { ServiceStructureTable } from './service-structure-table';
 import { FmwScorecardWidget } from './fmw-scorecard-widget';
 import { ServiceBreakdownChart } from './service-breakdown-chart';
-import { Loader2, RefreshCw } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import { getWeek } from 'date-fns';
 
 type AnalysisView = 'all' | 'deep-dive' | 'engagement' | 'song-trends' | 'structure' | 'scorecard' | 'trends';
@@ -22,9 +22,10 @@ type AnalysisView = 'all' | 'deep-dive' | 'engagement' | 'song-trends' | 'struct
 type DashboardProps = {
   data: AnalyzedVideo[];
   activeView: AnalysisView;
+  onBack: () => void;
 };
 
-export function Dashboard({ data, activeView }: DashboardProps) {
+export function Dashboard({ data, activeView, onBack }: DashboardProps) {
   const [primaryChannelId, setPrimaryChannelId] = useState<string | null>(null);
   const [isCompareMode, setIsCompareMode] = useState(false);
   const [numberOfWeeks, setNumberOfWeeks] = useState(5);
@@ -106,6 +107,7 @@ export function Dashboard({ data, activeView }: DashboardProps) {
             <SidebarTrigger />
             <h2 className="text-3xl font-bold tracking-tight">Analysis Dashboard</h2>
         </div>
+        <Button variant="outline" onClick={onBack}><ArrowLeft />Back to Selection</Button>
       </div>
 
       <div className="flex flex-col space-y-4 rounded-lg border bg-card p-4">

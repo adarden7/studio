@@ -1,7 +1,7 @@
 
 'use server';
 
-import type { AnalyzedVideo, RawVideo, Channel } from '@/lib/types';
+import type { AnalyzedVideo, RawVideo, Channel, SelectableVideo } from '@/lib/types';
 import { analyzeVideoContent } from '@/ai/flows/analyze-video-content';
 import { findChannelWebsite } from '@/ai/flows/find-channel-website';
 import { analyzeServiceSegments } from '@/ai/flows/analyze-service-segments';
@@ -84,21 +84,20 @@ async function getVideosDetails(videoIds: string[], apiKey: string): Promise<Raw
     }));
 }
 
-export async function getVideosByChannelIds(channelIds: string[], apiKey: string): Promise<string[]> {
+export async function getSelectableVideos(channelIds: string[], apiKey: string): Promise<SelectableVideo[]> {
     if (!apiKey) {
-        console.error('YouTube API key is not configured.');
-        return [];
+        throw new Error('YouTube API key is not configured.');
     }
     if (!channelIds || channelIds.length === 0) {
         return [];
     }
 
-    const threeMonthsAgo = new Date();
-    threeMonthsAgo.setMonth(threeMonthsAgo.getMonth() - 3);
+    const thirtyDaysAgo = new Date();
+    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
 
     try {
         const videoIdPromises = channelIds.map(async (channelId) => {
-            const response = await fetch(`${YOUTUBE_API_URL}/search?key=${apiKey}&channelId=${channelId}&part=id&order=date&maxResults=50&type=video&publishedAfter=${threeMonthsAgo.toISOString()}`);
+            const response = await fetch(`${YOUTUBE_API_URL}/search?key=${apiKey}&channelId=${channelId}&part=id&order=date&maxResults=50&type=video&publishedAfter=${thirtyDaysAgo.toISOString()}`);
             const data = await response.json();
             if (data.error) {
                 // Propagate YouTube API errors
@@ -108,8 +107,26 @@ export async function getVideosByChannelIds(channelIds: string[], apiKey: string
         });
 
         const videoIdArrays = await Promise.all(videoIdPromises);
-        const allVideoIds = videoIdArrays.flat();
-        return [...new Set(allVideoIds)];
+        const allVideoIds = [...new Set(videoIdArrays.flat())];
+
+        if (allVideoIds.length === 0) return [];
+
+        // We need video and channel details to show the selection list
+        const videoDetails = await getVideosDetails(allVideoIds, apiKey);
+        
+        const allChannelIds = [...new Set(videoDetails.map(v => v.channelId))];
+        const channelDetailsMap = new Map<string, Channel>();
+        const channelDetailsPromises = allChannelIds.map(id => getChannelDetails(id, apiKey));
+        const channelDetailsArray = await Promise.all(channelDetailsPromises);
+        channelDetailsArray.forEach(ch => channelDetailsMap.set(ch.id, ch));
+
+        return videoDetails.map(video => ({
+            id: video.id,
+            title: video.title,
+            uploadDate: video.uploadDate,
+            channel: channelDetailsMap.get(video.channelId)!
+        })).sort((a,b) => new Date(b.uploadDate).getTime() - new Date(a.uploadDate).getTime());
+
     } catch (error) {
         console.error("Error fetching video IDs by channel:", error);
         // Re-throw the error to be caught by the caller in page.tsx
