@@ -62,6 +62,16 @@ export type VideoFilters = {
   // This can be extended in the future.
 };
 
+export type Role = {
+    id: string;
+    name: string;
+}
+
+export type Team = {
+    id: string;
+    name: string;
+}
+
 export type User = {
     id: string;
     name: string;

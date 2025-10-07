@@ -17,6 +17,7 @@ import { Label } from '@/components/ui/label';
 import { Progress } from '@/components/ui/progress';
 import { Music, CheckCircle2, Percent, Users, GitBranch } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { AVAILABLE_TEAMS, INITIAL_WORSHIP_SETTINGS } from '@/lib/initial-data';
 
 type WeeklySongs = {
   [week: string]: {
@@ -36,25 +37,6 @@ type WeeklySongs = {
     }[];
   };
 };
-
-const AVAILABLE_TEAMS = [
-    { value: 'praise_team_1', label: 'Praise Team 1' },
-    { value: 'praise_team_2', label: 'Praise Team 2' },
-    { value: 'youth_band', label: 'Youth Band' },
-    { value: 'choir', label: 'Choir' },
-];
-
-const INITIAL_WORSHIP_SETTINGS: WorshipSetSettings = {
-    newSongsPerWeek: 1,
-    newSongsPerMonth: 2,
-    newSongsPerQuarter: 5,
-    newSongsPerYear: 20,
-    genreDiversity: {
-        contemporary: 70,
-        gospel: 20,
-        hymn: 10,
-    }
-}
 
 const intensityChartConfig = {
   bpm: {
