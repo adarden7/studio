@@ -8,8 +8,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { getWeek, startOfWeek, format } from 'date-fns';
 import Image from 'next/image';
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Label as RechartsLabel } from 'recharts';
-import { ChartContainer, ChartTooltipContent, ChartLegend, ChartLegendContent } from '@/components/ui/chart';
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar, LabelList } from 'recharts';
+import { ChartContainer, ChartTooltipContent } from '@/components/ui/chart';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -156,19 +156,24 @@ export function SongListWidget({ data }: { data: AnalyzedVideo[] }) {
                     {weeklySongs[weekKey].services.map((service, index) => {
                         const serviceAssignments = assignments[service.videoId] || {};
                         const newSongsCount = service.songs.filter(s => (songFrequency.get(s.title) || 0) <= NEW_SONG_THRESHOLD).length;
-                        const newSongAdherence = worshipSettings.newSongsPerWeek > 0 ? Math.max(0, 100 - (newSongsCount / worshipSettings.newSongsPerWeek) * 100) : 100;
+                        
+                        // Corrected Adherence Logic: 100% if on or under target, 0% if over.
+                        const newSongAdherence = newSongsCount <= worshipSettings.newSongsPerWeek ? 100 : 0;
                         
                         const genreCounts = service.songs.reduce((acc, song) => {
                             acc[song.genre] = (acc[song.genre] || 0) + 1;
                             return acc;
                         }, {} as Record<string, number>);
                         const totalSongs = service.songs.length;
-
-                        const pieData = Object.keys(genreCounts).map(genre => ({
-                            name: genre,
-                            value: genreCounts[genre],
-                            fill: genreChartConfig[genre as keyof typeof genreChartConfig]?.color || '#ccc',
-                        }));
+                        
+                        const genreBarData = totalSongs > 0 ? [{
+                            name: 'genre-mix',
+                            ...Object.keys(genreChartConfig).reduce((acc, genre) => {
+                                const typedGenre = genre as keyof typeof genreChartConfig;
+                                acc[typedGenre] = ((genreCounts[typedGenre] || 0) / totalSongs) * 100;
+                                return acc;
+                            }, {} as Record<keyof typeof genreChartConfig, number>),
+                        }] : [];
                         
                         return (
                       <div key={index} className="p-4 rounded-lg border">
@@ -232,21 +237,24 @@ export function SongListWidget({ data }: { data: AnalyzedVideo[] }) {
                                         <Percent className="size-5 text-primary" />
                                         <p className="text-sm font-medium">Genre Mix</p>
                                     </div>
-                                    <ChartContainer config={genreChartConfig} className="min-h-[120px] w-full max-w-[200px]">
-                                        <PieChart margin={{ top: 10, bottom: 10 }} accessibilityLayer>
-                                            <Tooltip content={<ChartTooltipContent nameKey="name" hideLabel />} />
-                                            <Pie data={pieData} dataKey="value" nameKey="name" cx="50%" cy="50%" innerRadius={25} outerRadius={45} labelLine={false} label>
-                                                {pieData.map((entry, idx) => (
-                                                    <Cell key={`cell-${entry.name}`} fill={entry.fill} />
-                                                ))}
-                                                <RechartsLabel
-                                                    value={`${Math.round((pieData[0].value / totalSongs) * 100)}%`}
-                                                    position="center"
-                                                    fill="hsl(var(--foreground))"
-                                                    className="text-lg font-bold"
-                                                />
-                                            </Pie>
-                                        </PieChart>
+                                    <ChartContainer config={genreChartConfig} className="h-10 w-full max-w-sm mt-2">
+                                        <BarChart accessibilityLayer data={genreBarData} layout="vertical" margin={{left: 0, right: 0}}>
+                                            <XAxis type="number" hide domain={[0, 100]} />
+                                            <YAxis type="category" dataKey="name" hide />
+                                            {Object.keys(genreChartConfig).map((genre) => (
+                                                <Bar key={genre} dataKey={genre} stackId="a" fill={genreChartConfig[genre as keyof typeof genreChartConfig].color} layout="vertical">
+                                                     <LabelList
+                                                        dataKey={genre}
+                                                        position="center"
+                                                        formatter={(value: number) => {
+                                                            if (value === 0) return null;
+                                                            return `${genreChartConfig[genre as keyof typeof genreChartConfig].label} ${value.toFixed(0)}%`;
+                                                        }}
+                                                        className="fill-primary-foreground text-xs font-semibold"
+                                                    />
+                                                </Bar>
+                                            ))}
+                                        </BarChart>
                                     </ChartContainer>
                                 </div>
 
@@ -255,11 +263,12 @@ export function SongListWidget({ data }: { data: AnalyzedVideo[] }) {
                                     title="New Songs Intro'd"
                                     value={`${newSongsCount}`}
                                     subValue={
-                                        <div className="flex items-center justify-center gap-2">
+                                        <div className="flex flex-col items-center justify-center gap-1">
+                                            <span className="font-semibold">{newSongsCount} / {worshipSettings.newSongsPerWeek} Target</span>
                                             <span>Adherence: {newSongAdherence.toFixed(0)}%</span>
                                         </div>
                                     }
-                                    colorClass={newSongsCount > worshipSettings.newSongsPerWeek ? 'text-destructive' : 'text-green-500'}
+                                    colorClass={newSongAdherence === 100 ? 'text-green-500' : 'text-destructive'}
                                 />
                             </CardContent>
                         </Card>
