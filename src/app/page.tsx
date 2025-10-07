@@ -6,15 +6,10 @@ import type { AnalyzedVideo, Channel } from '@/lib/types';
 import { Dashboard } from '@/components/dashboard/dashboard';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Sidebar, SidebarContent, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarGroup, SidebarGroupLabel, SidebarSeparator } from '@/components/ui/sidebar';
-import { AreaChart, ListVideo, Music4, Telescope, Filter, X, Music, Layers, ClipboardCheck, TrendingUp, Settings, BarChart3 } from 'lucide-react';
+import { Sidebar, SidebarContent, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarGroup, SidebarFooter } from '@/components/ui/sidebar';
+import { AreaChart, ListVideo, Music4, Telescope, Layers, ClipboardCheck, TrendingUp, Settings, BarChart3 } from 'lucide-react';
 import { useSidebar } from '@/components/ui/sidebar';
 import { DateRange } from 'react-day-picker';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Button } from '@/components/ui/button';
-import { Calendar } from '@/components/ui/calendar';
-import { Checkbox } from '@/components/ui/checkbox';
-import { Label } from '@/components/ui/label';
 import { MOCK_ANALYSIS_DATA } from '@/lib/mock-data';
 import { SettingsPage } from '@/components/settings/settings-page';
 
@@ -138,7 +133,6 @@ export default function Home() {
             <SidebarContent>
                 <SidebarMenu>
                     <SidebarGroup>
-                        <SidebarGroupLabel>Views</SidebarGroupLabel>
                         <SidebarMenuItem>
                             <SidebarMenuButton isActive={activeView === 'all'} onClick={() => setActiveView('all')} tooltip={collapsible ? 'All sections' : undefined}><Telescope />All Sections</SidebarMenuButton>
                         </SidebarMenuItem>
@@ -162,16 +156,16 @@ export default function Home() {
                         </SidebarMenuItem>
                     </SidebarGroup>
                 </SidebarMenu>
-                <SidebarSeparator />
+            </SidebarContent>
+            <SidebarFooter>
                 <SidebarMenu>
                     <SidebarGroup>
-                        <SidebarGroupLabel>Configuration</SidebarGroupLabel>
                         <SidebarMenuItem>
                             <SidebarMenuButton isActive={activeView === 'settings'} onClick={() => setActiveView('settings')} tooltip={collapsible ? 'Settings' : undefined}><Settings />Settings</SidebarMenuButton>
                         </SidebarMenuItem>
                     </SidebarGroup>
                 </SidebarMenu>
-            </SidebarContent>
+            </SidebarFooter>
         </Sidebar>
     );
   };
