@@ -1,3 +1,4 @@
+
 'use client';
     
 import {
@@ -5,12 +6,16 @@ import {
   addDoc,
   updateDoc,
   deleteDoc,
+  doc,
   CollectionReference,
   DocumentReference,
   SetOptions,
+  Firestore,
 } from 'firebase/firestore';
 import { errorEmitter } from '@/firebase/error-emitter';
 import {FirestorePermissionError} from '@/firebase/errors';
+import type { RawVideo, AnalyzedVideo } from '@/lib/types';
+
 
 /**
  * Initiates a setDoc operation for a document reference.
@@ -86,4 +91,20 @@ export function deleteDocumentNonBlocking(docRef: DocumentReference) {
         })
       )
     });
+}
+
+/**
+ * Saves raw video data to Firestore. Non-blocking.
+ */
+export function setRawVideo(firestore: Firestore, videoId: string, data: Omit<RawVideo, 'id'>) {
+    const videoRef = doc(firestore, 'raw_videos', videoId);
+    setDocumentNonBlocking(videoRef, data, { merge: true });
+}
+
+/**
+ * Saves analyzed video data to Firestore. Non-blocking.
+ */
+export function setAnalyzedVideo(firestore: Firestore, videoId: string, data: Omit<AnalyzedVideo, 'id' | 'channel' | 'daysSinceUpload' | 'weekKey' | 'rawVideo'>) {
+    const analysisRef = doc(firestore, 'analyzed_videos', videoId);
+    setDocumentNonBlocking(analysisRef, data, { merge: true });
 }

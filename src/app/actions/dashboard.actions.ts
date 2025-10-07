@@ -7,9 +7,6 @@ import { findChannelWebsite } from '@/ai/flows/find-channel-website';
 import { analyzeThematicCoherence } from '@/ai/flows/analyze-thematic-coherence';
 import { analyzeValueAlignment } from '@/ai/flows/analyze-value-alignment';
 import { getWeek, parseISO } from 'date-fns';
-import { initializeFirebase } from '@/firebase/index';
-import { doc, setDoc } from 'firebase/firestore';
-
 
 const YOUTUBE_API_URL = 'https://www.googleapis.com/youtube/v3';
 
@@ -176,21 +173,7 @@ export async function getAnalysisData(videoIds: string[], apiKey: string): Promi
   }
   
   try {
-    const { firestore } = initializeFirebase();
-
     const allVideos = await getVideosDetails(videoIds, apiKey);
-    
-    // Persist raw data to Firestore
-    for (const video of allVideos) {
-      try {
-        const videoRef = doc(firestore, 'raw_videos', video.id);
-        // Using setDoc with merge:true acts as an upsert.
-        await setDoc(videoRef, video, { merge: true });
-      } catch (dbError) {
-         console.error(`Failed to save raw video ${video.id} to Firestore:`, dbError);
-         // We can choose to continue without this video or handle it differently
-      }
-    }
     
     const allChannelIds = [...new Set(allVideos.map(v => v.channelId))];
     
@@ -230,7 +213,7 @@ export async function getAnalysisData(videoIds: string[], apiKey: string): Promi
         const year = uploadDate.getFullYear();
         const weekKey = `${year}-W${weekNumber.toString().padStart(2, '0')}`;
         
-        const analyzedData = {
+        const analyzedData: AnalyzedVideo = {
           ...video,
           weekKey,
           thematicConsistency: contentAnalysis.sermonTheme,
@@ -243,23 +226,6 @@ export async function getAnalysisData(videoIds: string[], apiKey: string): Promi
           channel,
           daysSinceUpload,
         };
-
-        try {
-            const analysisRef = doc(firestore, 'analyzed_videos', video.id);
-            await setDoc(analysisRef, {
-              videoId: video.id,
-              thematicConsistency: contentAnalysis.sermonTheme,
-              estimatedNumberOfSongs: (contentAnalysis.keySongHymnList || []).length,
-              songStyleClassification: contentAnalysis.songStyleClassification,
-              keySongHymnList: contentAnalysis.keySongHymnList || [],
-              segments: segmentsWithDurations,
-              coherenceScore: coherenceAnalysis.coherenceScore,
-              alignmentRating: valueAlignment.alignmentRating,
-              supportingEvidence: valueAlignment.supportingEvidence,
-            }, { merge: true });
-        } catch (dbError) {
-            console.error(`Failed to save analyzed data for video ${video.id} to Firestore:`, dbError);
-        }
 
         return analyzedData;
 

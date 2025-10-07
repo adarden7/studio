@@ -7,7 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { format } from 'date-fns';
 import { useCollection } from '@/firebase';
 import { useMemoFirebase } from '@/firebase/provider';
-import { collection, query, orderBy } from 'firebase/firestore';
+import { collection, query, orderBy, limit } from 'firebase/firestore';
 import { useFirestore } from '@/firebase/provider';
 import { Skeleton } from '../ui/skeleton';
 
@@ -16,7 +16,7 @@ export function RawDataViewer() {
 
   const videosQuery = useMemoFirebase(() => {
     if (!firestore) return null;
-    return query(collection(firestore, 'raw_videos'), orderBy('uploadDate', 'desc'));
+    return query(collection(firestore, 'raw_videos'), orderBy('uploadDate', 'desc'), limit(50));
   }, [firestore]);
 
   const { data: videos, isLoading } = useCollection<RawVideo>(videosQuery);

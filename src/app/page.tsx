@@ -15,6 +15,9 @@ import { useLocalStorage } from '@/hooks/use-local-storage';
 import { getAnalysisData, getSelectableVideos } from './actions/dashboard.actions';
 import { SettingsPage } from '@/components/settings/settings-page';
 import { INITIAL_API_SETTINGS } from '@/lib/initial-data';
+import { useFirestore } from '@/firebase';
+import { setRawVideo, setAnalyzedVideo } from '@/firebase/non-blocking-updates';
+
 
 const LoadingSkeleton = () => (
   <div className="space-y-8">
@@ -79,7 +82,7 @@ const ErrorState = ({ error, onRetry, onGoToSettings }: { error: string, onRetry
 );
 
 
-type AnalysisView = 'all' | 'deep-dive' | 'engagement' | 'song-trends' | 'structure' | 'scorecard' | 'trends' | 'settings' | 'raw-data';
+type AnalysisView = 'all' | 'deep-dive' | 'engagement' | 'song-trends' | 'structure' | 'scorecard' | 'trends' | 'settings' | 'raw-data' | 'raw-segment-data';
 type AppState = 'initial' | 'loading' | 'selecting' | 'analyzing' | 'displaying' | 'error';
 
 export default function Home() {
@@ -93,10 +96,35 @@ export default function Home() {
   const [apiSettings] = useLocalStorage<ApiSettings>('fmw-api-settings', INITIAL_API_SETTINGS);
   const abortControllerRef = useRef<AbortController | null>(null);
   const [hydrated, setHydrated] = useState(false);
+  const firestore = useFirestore();
 
   useEffect(() => {
     setHydrated(true);
   }, []);
+
+  // Effect to persist data to Firestore after analysis is complete
+  useEffect(() => {
+    if (appState === 'displaying' && analysisData && firestore) {
+      for (const video of analysisData) {
+        // Persist raw data
+        const { channel, daysSinceUpload, weekKey, ...rawVideo } = video;
+        setRawVideo(firestore, video.id, rawVideo);
+
+        // Persist analyzed data
+        setAnalyzedVideo(firestore, video.id, {
+          videoId: video.id,
+          thematicConsistency: video.thematicConsistency,
+          estimatedNumberOfSongs: video.estimatedNumberOfSongs,
+          songStyleClassification: video.songStyleClassification,
+          keySongHymnList: video.keySongHymnList,
+          segments: video.segments,
+          coherenceScore: video.coherenceScore,
+          alignmentRating: video.alignmentRating,
+          supportingEvidence: video.supportingEvidence,
+        });
+      }
+    }
+  }, [appState, analysisData, firestore]);
 
   const handleFetchVideos = useCallback(async (forceRefresh = false) => {
     if (abortControllerRef.current) {
@@ -271,6 +299,9 @@ export default function Home() {
                     <SidebarGroup>
                         <SidebarMenuItem>
                             <SidebarMenuButton isActive={activeView === 'raw-data'} onClick={() => setActiveView('raw-data')} tooltip={collapsible ? 'Raw Data' : undefined}><Database />Raw Data</SidebarMenuButton>
+                        </SidebarMenuItem>
+                        <SidebarMenuItem>
+                            <SidebarMenuButton isActive={activeView === 'raw-segment-data'} onClick={() => setActiveView('raw-segment-data')} tooltip={collapsible ? 'Audit AI Results' : undefined}><Database />Audit AI Results</SidebarMenuButton>
                         </SidebarMenuItem>
                         <SidebarMenuItem>
                             <SidebarMenuButton isActive={activeView === 'settings'} onClick={() => setActiveView('settings')} tooltip={collapsible ? 'Settings' : undefined}><Settings />Settings</SidebarMenuButton>
