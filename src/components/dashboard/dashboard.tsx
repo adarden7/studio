@@ -15,6 +15,7 @@ import { ServiceStructureTable } from './service-structure-table';
 import { FmwScorecardWidget } from './fmw-scorecard-widget';
 import { ServiceBreakdownChart } from './service-breakdown-chart';
 import { Loader2, RefreshCw } from 'lucide-react';
+import { getWeek } from 'date-fns';
 
 type AnalysisView = 'all' | 'deep-dive' | 'engagement' | 'song-trends' | 'structure' | 'scorecard' | 'trends';
 
@@ -26,7 +27,7 @@ type DashboardProps = {
 export function Dashboard({ data, activeView }: DashboardProps) {
   const [primaryChannelId, setPrimaryChannelId] = useState<string | null>(null);
   const [isCompareMode, setIsCompareMode] = useState(false);
-  const [numberOfServices, setNumberOfServices] = useState(5);
+  const [numberOfWeeks, setNumberOfWeeks] = useState(5);
   const [isSingleChannel, setIsSingleChannel] = useState(false);
 
   const uniqueChannels = useMemo(() => {
@@ -60,20 +61,33 @@ export function Dashboard({ data, activeView }: DashboardProps) {
   }, [uniqueChannelIds, primaryChannelId]);
 
   const filteredData = useMemo(() => {
-    let services = data;
+    // Get the unique week keys from the data and sort them to find the most recent ones.
+    const allWeekKeys = [...new Set(data.map(video => {
+        const date = new Date(video.uploadDate);
+        const weekNumber = getWeek(date, { weekStartsOn: 1 });
+        const year = date.getFullYear();
+        return `${year}-W${weekNumber.toString().padStart(2, '0')}`;
+    }))].sort().reverse();
+    
+    // Select the top N weeks based on the slider
+    const selectedWeekKeys = new Set(allWeekKeys.slice(0, numberOfWeeks));
+
+    // Filter the services to only include those in the selected weeks
+    let services = data.filter(video => {
+        const date = new Date(video.uploadDate);
+        const weekNumber = getWeek(date, { weekStartsOn: 1 });
+        const year = date.getFullYear();
+        const weekKey = `${year}-W${weekNumber.toString().padStart(2, '0')}`;
+        return selectedWeekKeys.has(weekKey);
+    });
+
     // When NOT in compare mode, always filter to the primary channel.
     if (!isCompareMode && primaryChannelId) {
-      services = data.filter(video => video.channel.id === primaryChannelId);
+      services = services.filter(video => video.channel.id === primaryChannelId);
     }
     
-    // When NOT in compare mode and it's a single channel analysis, apply the service count slider
-    if (!isCompareMode && isSingleChannel) {
-        // Sort by date before slicing
-        return services.sort((a,b) => new Date(b.uploadDate).getTime() - new Date(a.uploadDate).getTime()).slice(0, numberOfServices);
-    }
-
-    return services.sort((a,b) => new Date(b.uploadDate).getTime() - new Date(a.uploadDate).getTime()).slice(0, numberOfServices * uniqueChannelIds.length);
-  }, [data, isSingleChannel, isCompareMode, primaryChannelId, numberOfServices, uniqueChannelIds.length]);
+    return services.sort((a,b) => new Date(b.uploadDate).getTime() - new Date(a.uploadDate).getTime());
+  }, [data, isCompareMode, primaryChannelId, numberOfWeeks]);
 
   // Data for multi-chart display
   const channelData = useMemo(() => {
@@ -100,14 +114,14 @@ export function Dashboard({ data, activeView }: DashboardProps) {
             <Label htmlFor="compare-mode">Compare All Channels</Label>
         </div>
         <div className="grid gap-2 pt-2">
-          <Label htmlFor="service-count-slider">Number of Weeks to Analyze: {numberOfServices}</Label>
+          <Label htmlFor="week-count-slider">Number of Weeks to Analyze: {numberOfWeeks}</Label>
           <Slider
-            id="service-count-slider"
+            id="week-count-slider"
             min={1}
-            max={10}
+            max={12}
             step={1}
-            value={[numberOfServices]}
-            onValueChange={(value) => setNumberOfServices(value[0])}
+            value={[numberOfWeeks]}
+            onValueChange={(value) => setNumberOfWeeks(value[0])}
           />
         </div>
       </div>
