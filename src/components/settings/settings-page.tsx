@@ -102,6 +102,17 @@ const ApiSettingsForm = ({ onFetchVideos }: { onFetchVideos: () => void }) => {
         }
         onFetchVideos();
     }
+    
+    const handleClearCache = () => {
+        localStorage.removeItem('fmw-analysis-cache');
+        localStorage.removeItem('fmw-selectable-videos-cache');
+        toast({
+            title: 'Cache Cleared',
+            description: 'All cached video and analysis data has been removed.',
+        });
+        // Reload to reflect the cleared cache state
+        setTimeout(() => window.location.reload(), 1000);
+    }
 
     return (
     <Card>
@@ -189,7 +200,8 @@ const ApiSettingsForm = ({ onFetchVideos }: { onFetchVideos: () => void }) => {
         </div>
 
 
-        <div className="flex justify-end">
+        <div className="flex justify-between">
+            <Button variant="outline" onClick={handleClearCache}><Trash2 className="mr-2 h-4 w-4"/>Clear Cache</Button>
             <Button onClick={handleFetchClick}>Fetch Videos</Button>
         </div>
       </CardContent>
@@ -626,5 +638,7 @@ export function SettingsPage({ onFetchVideos }: { onFetchVideos: () => void }) {
         </div>
     );
 }
+
+    
 
     
