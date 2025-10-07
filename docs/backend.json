@@ -1,0 +1,173 @@
+{
+  "entities": {
+    "UserProfile": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "UserProfile",
+      "type": "object",
+      "description": "Represents a user of the Worship Content Analyst application.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the user profile."
+        },
+        "channelIds": {
+          "type": "array",
+          "description": "List of YouTube Channel IDs associated with the user.",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "channelIds"
+      ]
+    },
+    "YouTubeChannel": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "YouTubeChannel",
+      "type": "object",
+      "description": "Represents a YouTube channel being monitored.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the YouTube channel."
+        },
+        "channelName": {
+          "type": "string",
+          "description": "The name of the YouTube channel."
+        }
+      },
+      "required": [
+        "id",
+        "channelName"
+      ]
+    },
+    "Service": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Service",
+      "type": "object",
+      "description": "Represents a single church service video.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the service."
+        },
+        "channelId": {
+          "type": "string",
+          "description": "Reference to YouTubeChannel. (Relationship: YouTubeChannel 1:N Service)"
+        },
+        "serviceTitle": {
+          "type": "string",
+          "description": "Title of the service video."
+        },
+        "thematicConsistency": {
+          "type": "string",
+          "description": "Keyword or phrase identifying the service's main topic."
+        },
+        "estimatedNumberOfSongs": {
+          "type": "number",
+          "description": "Estimated number of distinct songs/hymns in the service."
+        },
+        "songStyleClassification": {
+          "type": "string",
+          "description": "Classification of the song style (Traditional, Contemporary, Hybrid)."
+        },
+        "keySongHymnList": {
+          "type": "array",
+          "description": "List of the key songs used in the service.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "viewCount": {
+          "type": "number",
+          "description": "View count of the service video."
+        },
+        "commentCount": {
+          "type": "number",
+          "description": "Comment count of the service video."
+        },
+        "daysSinceUpload": {
+          "type": "number",
+          "description": "Number of days since the service video was uploaded."
+        }
+      },
+      "required": [
+        "id",
+        "channelId",
+        "serviceTitle",
+        "thematicConsistency",
+        "estimatedNumberOfSongs",
+        "songStyleClassification",
+        "keySongHymnList",
+        "viewCount",
+        "commentCount",
+        "daysSinceUpload"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/users/{userId}",
+        "definition": {
+          "entityName": "UserProfile",
+          "schema": {
+            "$ref": "#/backend/entities/UserProfile"
+          },
+          "description": "Stores user profile information.  The 'userId' parameter is derived from request.auth.uid. Includes denormalized 'channelIds' for authorization independence.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique ID of the user, matching their Firebase Authentication UID."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/youtube_channels/{channelId}",
+        "definition": {
+          "entityName": "YouTubeChannel",
+          "schema": {
+            "$ref": "#/backend/entities/YouTubeChannel"
+          },
+          "description": "Stores information about YouTube channels being monitored.",
+          "params": [
+            {
+              "name": "channelId",
+              "description": "The unique ID of the YouTube channel."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/youtube_channels/{channelId}/services/{serviceId}",
+        "definition": {
+          "entityName": "Service",
+          "schema": {
+            "$ref": "#/backend/entities/Service"
+          },
+          "description": "Stores details about individual services for a given YouTube channel.",
+          "params": [
+            {
+              "name": "channelId",
+              "description": "The unique ID of the YouTube channel."
+            },
+            {
+              "name": "serviceId",
+              "description": "The unique ID of the service."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "The Firestore structure is designed to support the Worship Content Analyst application, focusing on secure data storage and efficient querying for the analysis dashboard. User profiles and YouTube channel data are organized to optimize data retrieval for generating insights. Authorization independence is achieved by leveraging path-based ownership for user profiles and denormalizing the `channelIds` within the user profile.  This avoids the need for `get()` calls in security rules when accessing user profiles based on `request.auth.uid`. QAPs are supported through structural segregation: each collection serves a distinct purpose with a homogeneous security posture.  Data needed for list operations (e.g., fetching all services for a dashboard) can be retrieved efficiently without complex filtering within rules."
+  }
+}
