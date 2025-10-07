@@ -163,49 +163,6 @@ export default function Home() {
                     </SidebarGroup>
                 </SidebarMenu>
                 <SidebarSeparator />
-                 <SidebarGroup>
-                    <SidebarGroupLabel className="flex items-center gap-2"><Filter size={16} />Filters</SidebarGroupLabel>
-                    <div className="p-2 space-y-4 group-data-[collapsible=icon]:hidden">
-                        <div>
-                            <Label className="text-xs text-muted-foreground">Date Range</Label>
-                            <Popover>
-                                <PopoverTrigger asChild>
-                                    <Button
-                                    variant={"outline"}
-                                    className="w-full justify-start text-left font-normal mt-1"
-                                    >
-                                    {dateRange?.from ? (
-                                        dateRange.to ? (
-                                        <>
-                                            {new Date(dateRange.from).toLocaleDateString()} - {new Date(dateRange.to).toLocaleDateString()}
-                                        </>
-                                        ) : (
-                                            new Date(dateRange.from).toLocaleDateString()
-                                        )
-                                    ) : (
-                                        <span>Pick a date range</span>
-                                    )}
-                                    </Button>
-                                </PopoverTrigger>
-                                <PopoverContent className="w-auto p-0" align="start">
-                                    <Calendar
-                                        initialFocus
-                                        mode="range"
-                                        defaultMonth={dateRange?.from}
-                                        selected={dateRange}
-                                        onSelect={setDateRange}
-                                        numberOfMonths={2}
-                                    />
-                                </PopoverContent>
-                            </Popover>
-                        </div>
-                        
-                        <Button variant="ghost" size="sm" onClick={clearFilters} className="w-full justify-start text-muted-foreground">
-                            <X className="mr-2 h-4 w-4" /> Clear Filters
-                        </Button>
-                    </div>
-                </SidebarGroup>
-                <SidebarSeparator />
                 <SidebarMenu>
                     <SidebarGroup>
                         <SidebarGroupLabel>Configuration</SidebarGroupLabel>
