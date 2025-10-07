@@ -183,7 +183,7 @@ export function SettingsPage() {
                 <CardDescription>Add and assign users to teams and roles. This will be used to assign leaders to service segments.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 border-b pb-6">
                     <Input 
                         placeholder="Enter new user name"
                         value={newUserName}
@@ -194,6 +194,7 @@ export function SettingsPage() {
                 </div>
                 
                 <div className="space-y-4">
+                    <h3 className="text-lg font-medium">User List</h3>
                     {users.length > 0 ? users.map(user => (
                         <div key={user.id} className="grid grid-cols-[1fr_auto] items-center gap-4 rounded-lg border p-4">
                            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
@@ -230,7 +231,7 @@ export function SettingsPage() {
                             </div>
                         </div>
                     )) : (
-                        <p className="text-center text-sm text-muted-foreground">No users added yet.</p>
+                        <p className="text-center text-sm text-muted-foreground">No users added yet. Add a user above to get started.</p>
                     )}
                 </div>
                 
