@@ -1,8 +1,8 @@
+
 'use client';
 
 import type { AnalyzedVideo } from '@/lib/types';
 import { Button } from '@/components/ui/button';
-import { ServiceCompositionCharts } from './service-composition-charts';
 import { ContentDeepDiveTable } from './content-deep-dive-table';
 import { EngagementChart } from './engagement-chart';
 import { useEffect, useState, useMemo } from 'react';
@@ -16,7 +16,7 @@ import { FmwScorecardWidget } from './fmw-scorecard-widget';
 import { ServiceBreakdownChart } from './service-breakdown-chart';
 import { Loader2, RefreshCw } from 'lucide-react';
 
-type AnalysisView = 'all' | 'composition' | 'deep-dive' | 'engagement' | 'song-trends' | 'structure' | 'scorecard' | 'trends';
+type AnalysisView = 'all' | 'deep-dive' | 'engagement' | 'song-trends' | 'structure' | 'scorecard' | 'trends';
 
 type DashboardProps = {
   data: AnalyzedVideo[];
@@ -115,7 +115,6 @@ export function Dashboard({ data, activeView }: DashboardProps) {
       {filteredData.length > 0 && (
         <div className="grid grid-cols-1 gap-8">
           {(activeView === 'all' || activeView === 'scorecard') && <FmwScorecardWidget data={filteredData} />}
-          {(activeView === 'all' || activeView === 'composition') && primaryChannelId && <ServiceCompositionCharts data={filteredData} primaryChannelId={primaryChannelId} isCompareMode={isCompareMode} />}
           {(activeView === 'all' || activeView === 'structure') && <ServiceStructureTable data={filteredData} />}
           {(activeView === 'all' || activeView === 'deep-dive') && <ContentDeepDiveTable data={filteredData} />}
           {(activeView === 'all' || activeView === 'trends') && channelData.map(channel => (
