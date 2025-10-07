@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import type { AnalyzedVideo, ApiSettings } from '@/lib/types';
 import { Dashboard } from '@/components/dashboard/dashboard';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -48,7 +48,7 @@ const InitialState = ({ onGoToSettings }: { onGoToSettings: () => void }) => (
     </Card>
 );
 
-const LoadingState = ({ message }: { message: string }) => (
+const LoadingState = ({ message, onCancel }: { message: string, onCancel: () => void }) => (
     <Card className="w-full max-w-lg mx-auto">
         <CardHeader className="text-center">
             <CardTitle>Fetching & Analyzing Data</CardTitle>
@@ -57,6 +57,7 @@ const LoadingState = ({ message }: { message: string }) => (
         <CardContent className="flex flex-col items-center justify-center space-y-4">
             <Loader2 className="h-8 w-8 animate-spin text-primary" />
             <p className="text-sm text-muted-foreground">{message}</p>
+            <Button variant="outline" onClick={onCancel}>Cancel</Button>
         </CardContent>
     </Card>
 );
@@ -88,8 +89,15 @@ export default function Home() {
   const [activeView, setActiveView] = useState<AnalysisView>('all');
   
   const [apiSettings] = useLocalStorage<ApiSettings>('fmw-api-settings', INITIAL_API_SETTINGS);
+  const abortControllerRef = useRef<AbortController | null>(null);
 
   const fetchData = useCallback(async () => {
+    if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+    }
+    abortControllerRef.current = new AbortController();
+    const signal = abortControllerRef.current.signal;
+
     setIsLoading(true);
     setError(null);
     setAnalysisData(null);
@@ -105,6 +113,8 @@ export default function Home() {
       setLoadingMessage('Fetching video list from YouTube...');
       const videoIds = await getVideosByChannelIds(channelIds, youtubeApiKey);
 
+      if (signal.aborted) return;
+
       if (videoIds.length === 0) {
         throw new Error("No recent videos found for the provided channel(s). Check the channel IDs or try a different date range.");
       }
@@ -112,14 +122,21 @@ export default function Home() {
       setLoadingMessage(`Found ${videoIds.length} videos. Analyzing content... (this can take a moment)`);
       const data = await getAnalysisData(videoIds, youtubeApiKey);
       
+      if (signal.aborted) return;
+      
       if (data.length === 0) {
           throw new Error("Analysis completed, but no valid data was returned. This may be due to API restrictions or data processing issues.");
       }
 
       setAnalysisData(data);
     } catch (e: any) {
-      console.error(e);
-      setError(e.message || 'An unknown error occurred during data fetching and analysis.');
+      if (e.name === 'AbortError') {
+        console.log('Fetch aborted');
+        setError('Analysis was cancelled.');
+      } else {
+        console.error(e);
+        setError(e.message || 'An unknown error occurred during data fetching and analysis.');
+      }
     } finally {
       setIsLoading(false);
       setLoadingMessage('');
@@ -128,7 +145,19 @@ export default function Home() {
 
   useEffect(() => {
     fetchData();
+
+    return () => {
+        if (abortControllerRef.current) {
+            abortControllerRef.current.abort();
+        }
+    }
   }, [fetchData]);
+
+  const handleCancel = () => {
+    if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+    }
+  }
 
 
   const Nav = () => {
@@ -171,6 +200,10 @@ export default function Home() {
                         <SidebarMenuItem>
                             <SidebarMenuButton isActive={activeView === 'engagement'} onClick={() => setActiveView('engagement')} tooltip={collapsible ? 'Engagement' : undefined}><AreaChart />Engagement</SidebarMenuButton>
                         </SidebarMenuItem>
+                    </SidebarGroup>
+                </SidebarMenu>
+                 <SidebarMenu className="mt-auto">
+                    <SidebarGroup>
                         <SidebarMenuItem>
                             <SidebarMenuButton isActive={activeView === 'settings'} onClick={() => setActiveView('settings')} tooltip={collapsible ? 'Settings' : undefined}><Settings />Settings</SidebarMenuButton>
                         </SidebarMenuItem>
@@ -187,7 +220,7 @@ export default function Home() {
     }
 
     if (isLoading) {
-      return loadingMessage ? <LoadingState message={loadingMessage} /> : <LoadingSkeleton />;
+      return loadingMessage ? <LoadingState message={loadingMessage} onCancel={handleCancel} /> : <LoadingSkeleton />;
     }
     
     if (error) {
