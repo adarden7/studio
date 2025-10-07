@@ -1,4 +1,4 @@
-import type { Role, Team, WorshipSetSettings } from './types';
+import type { Role, Team, WorshipSetSettings, ApiSettings } from './types';
 
 export const INITIAL_ROLES: Role[] = [
     { id: 'sr-pastor', name: 'Senior Pastor' },
@@ -25,13 +25,6 @@ export const INITIAL_TEAMS: Team[] = [
     { id: 'instrumental-team-3', name: 'Instrumental Team 3' },
 ];
 
-export const AVAILABLE_TEAMS = [
-    { value: 'praise_team_1', label: 'Praise Team 1' },
-    { value: 'praise_team_2', label: 'Praise Team 2' },
-    { value: 'youth_band', label: 'Youth Band' },
-    { value: 'choir', label: 'Choir' },
-];
-
 export const INITIAL_WORSHIP_SETTINGS: WorshipSetSettings = {
     newSongsPerWeek: 1,
     newSongsPerMonth: 2,
@@ -42,4 +35,9 @@ export const INITIAL_WORSHIP_SETTINGS: WorshipSetSettings = {
         gospel: 20,
         hymn: 10,
     }
-}
+};
+
+export const INITIAL_API_SETTINGS: ApiSettings = {
+    youtubeApiKey: '',
+    channelIds: [],
+};

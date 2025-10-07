@@ -96,3 +96,8 @@ export type WorshipSetSettings = {
         hymn: number;
     };
 };
+
+export type ApiSettings = {
+    youtubeApiKey: string;
+    channelIds: string[];
+}

@@ -1,8 +1,7 @@
 
-
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useLocalStorage } from '@/hooks/use-local-storage';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
@@ -11,12 +10,14 @@ import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
 import { SidebarTrigger } from '../ui/sidebar';
 import { MultiSelect, type MultiSelectOption } from '../ui/multi-select';
-import { Trash2, PlusCircle, Building, Users, Shield, Music } from 'lucide-react';
+import { Trash2, PlusCircle, Building, Users, Shield, Music, KeyRound, Youtube, Loader2, CheckCircle2, XCircle } from 'lucide-react';
 import { format } from 'date-fns';
-import type { User, WorshipSetSettings, Role, Team } from '@/lib/types';
-import { INITIAL_ROLES, INITIAL_TEAMS, INITIAL_WORSHIP_SETTINGS } from '@/lib/initial-data';
+import type { User, WorshipSetSettings, Role, Team, ApiSettings } from '@/lib/types';
+import { INITIAL_ROLES, INITIAL_TEAMS, INITIAL_WORSHIP_SETTINGS, INITIAL_API_SETTINGS } from '@/lib/initial-data';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '../ui/badge';
+import { useDebounce } from '@/hooks/use-debounce';
+import { validateApiKey } from '@/app/actions/dashboard.actions';
 
 type ChurchInfo = {
   name: string;
@@ -40,6 +41,101 @@ const INITIAL_CHURCH_STATE: ChurchInfo = {
     twitter: '',
     facebook: '',
   },
+};
+
+const ApiSettingsForm = ({ onSettingsChanged }: { onSettingsChanged: () => void }) => {
+    const [settings, setSettings] = useLocalStorage<ApiSettings>('fmw-api-settings', INITIAL_API_SETTINGS);
+    const [currentChannelId, setCurrentChannelId] = useState('');
+    const [apiKeyValidation, setApiKeyValidation] = useState<{isValid: boolean | null, message?: string, checking: boolean}>({ isValid: null, checking: false });
+    const { toast } = useToast();
+
+    const debouncedApiKey = useDebounce(settings.youtubeApiKey, 500);
+
+    const checkApiKey = useCallback(async (key: string) => {
+        if (!key) {
+            setApiKeyValidation({ isValid: null, checking: false });
+            return;
+        }
+        setApiKeyValidation({ isValid: null, checking: true, message: 'Validating...' });
+        const result = await validateApiKey(key);
+        setApiKeyValidation({ isValid: result.isValid, message: result.message, checking: false });
+    }, []);
+
+    useEffect(() => {
+        if (debouncedApiKey) {
+            checkApiKey(debouncedApiKey);
+        } else {
+            setApiKeyValidation({ isValid: null, checking: false });
+        }
+    }, [debouncedApiKey, checkApiKey]);
+
+
+    const handleAddChannel = () => {
+        if (currentChannelId && !settings.channelIds.includes(currentChannelId)) {
+            setSettings(prev => ({...prev, channelIds: [...prev.channelIds, currentChannelId]}));
+            setCurrentChannelId('');
+        }
+    };
+    
+    const handleDeleteChannel = (id: string) => {
+        setSettings(prev => ({...prev, channelIds: prev.channelIds.filter(cid => cid !== id)}));
+    };
+
+    return (
+    <Card>
+      <CardHeader>
+        <CardTitle>API & Data Sources</CardTitle>
+        <CardDescription>Manage your YouTube API Key and the Channel IDs you want to analyze.</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-6">
+        <div className="space-y-2">
+          <Label htmlFor="youtube-api-key">YouTube API Key</Label>
+          <div className="flex items-center gap-2">
+            <Input 
+                id="youtube-api-key" 
+                type="password" 
+                value={settings.youtubeApiKey} 
+                onChange={e => setSettings(prev => ({ ...prev, youtubeApiKey: e.target.value }))}
+                placeholder="Enter your YouTube Data API v3 key"
+            />
+            {apiKeyValidation.checking && <Loader2 className="h-5 w-5 animate-spin" />}
+            {apiKeyValidation.isValid === true && <CheckCircle2 className="h-5 w-5 text-green-500" />}
+            {apiKeyValidation.isValid === false && <XCircle className="h-5 w-5 text-destructive" />}
+          </div>
+          {apiKeyValidation.message && <p className={`text-sm ${apiKeyValidation.isValid === false ? 'text-destructive' : 'text-muted-foreground'}`}>{apiKeyValidation.message}</p>}
+          <p className="text-xs text-muted-foreground">Your key is stored locally in your browser and is never shared.</p>
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="youtube-channel-id">YouTube Channel IDs</Label>
+          <div className="flex items-center gap-2">
+            <Input 
+                id="youtube-channel-id" 
+                value={currentChannelId}
+                onChange={e => setCurrentChannelId(e.target.value)}
+                placeholder="e.g. UC_x5XG1OV2P6uZZ5FSM9Ttw"
+                onKeyDown={e => e.key === 'Enter' && handleAddChannel()}
+            />
+            <Button onClick={handleAddChannel}><PlusCircle className="mr-2 h-4 w-4" /> Add</Button>
+          </div>
+          <div className="space-y-2 pt-2">
+            {settings.channelIds.map(id => (
+                <div key={id} className="flex items-center justify-between p-2 rounded-md border text-sm">
+                    <span className="font-mono text-xs">{id}</span>
+                    <Button variant="ghost" size="icon" onClick={() => handleDeleteChannel(id)}>
+                        <Trash2 className="h-4 w-4 text-destructive" />
+                    </Button>
+                </div>
+            ))}
+          </div>
+           {settings.channelIds.length === 0 && <p className="text-sm text-muted-foreground text-center py-4">No channels added yet.</p>}
+        </div>
+        <div className="flex justify-end">
+            <Button onClick={onSettingsChanged}>Save & Re-analyze</Button>
+        </div>
+      </CardContent>
+    </Card>
+    );
 };
 
 
@@ -106,8 +202,8 @@ const ChurchInfoForm = () => {
 
 const UserManagement = () => {
     const [users, setUsers] = useLocalStorage<User[]>('fmw-users', []);
-    const [roles, setRoles] = useLocalStorage<Role[]>('fmw-roles', INITIAL_ROLES);
-    const [teams, setTeams] = useLocalStorage<Team[]>('fmw-teams', INITIAL_TEAMS);
+    const [roles] = useLocalStorage<Role[]>('fmw-roles', INITIAL_ROLES);
+    const [teams] = useLocalStorage<Team[]>('fmw-teams', INITIAL_TEAMS);
 
     const [newUserName, setNewUserName] = useState('');
     const { toast } = useToast();
@@ -402,21 +498,23 @@ const WorshipSetSettingsForm = () => {
 };
 
 
-export function SettingsPage() {
-    type SettingsView = 'church' | 'users' | 'roles-teams' | 'worship-sets';
-    const [activeView, setActiveView] = useState<SettingsView>('church');
+export function SettingsPage({ onSettingsChanged }: { onSettingsChanged: () => void }) {
+    type SettingsView = 'api' | 'church' | 'users' | 'roles-teams' | 'worship-sets';
+    const [activeView, setActiveView] = useState<SettingsView>('api');
     const { toast } = useToast();
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
         toast({
             title: "Settings Saved",
-            description: "Your information has been updated.",
+            description: "Your information has been updated locally.",
         });
     };
 
     const renderContent = () => {
         switch (activeView) {
+            case 'api':
+                return <ApiSettingsForm onSettingsChanged={onSettingsChanged} />;
             case 'church':
                 return <ChurchInfoForm />;
             case 'users':
@@ -449,20 +547,24 @@ export function SettingsPage() {
             </div>
             <div className="grid grid-cols-1 md:grid-cols-[200px_1fr] gap-8 items-start">
                 <nav className="space-y-2 md:sticky md:top-24">
+                   <NavButton view="api" label="API & Data" icon={KeyRound} />
                    <NavButton view="church" label="Church Info" icon={Building} />
                    <NavButton view="users" label="Users" icon={Users} />
                    <NavButton view="roles-teams" label="Roles & Teams" icon={Shield} />
                    <NavButton view="worship-sets" label="Worship Sets" icon={Music} />
                 </nav>
                 <div className="grid gap-8">
-                    {renderContent()}
-                    <div className="flex justify-end">
-                        <Button onClick={handleSubmit}>Save All Settings</Button>
-                    </div>
+                    <form onSubmit={handleSubmit}>
+                        {renderContent()}
+                        {activeView !== 'api' && (
+                            <div className="flex justify-end mt-8">
+                                <Button type="submit">Save Settings</Button>
+                            </div>
+                        )}
+                    </form>
                 </div>
             </div>
         </div>
     );
 }
 
-    

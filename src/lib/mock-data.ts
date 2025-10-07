@@ -2,6 +2,7 @@ import type { AnalyzedVideo, Channel, Song } from './types';
 import { PlaceHolderImages } from './placeholder-images';
 
 const channelDetails: Record<string, Channel> = {
+  'UC_x5XG1OV2P6uZZ5FSM9Ttw': { id: 'UC_x5XG1OV2P6uZZ5FSM9Ttw', name: 'Google for Developers', avatarUrl: 'https://yt3.ggpht.com/ytc/AIdro_k-39-3GMg9NAnb2xTMCW_IxdqPTrS8FisC4N2hXg=s88-c-k-c0x00ffffff-no-rj' },
   'UC1': { id: 'UC1', name: 'Elevation Church', avatarUrl: PlaceHolderImages.find(img => img.id === 'elevation-avatar')?.imageUrl ?? '' },
   'UC2': { id: 'UC2', name: 'Life.Church', avatarUrl: PlaceHolderImages.find(img => img.id === 'lifechurch-avatar')?.imageUrl ?? '' },
   'UC3': { id: 'UC3', name: 'Hillsong Church', avatarUrl: PlaceHolderImages.find(img => img.id === 'hillsong-avatar')?.imageUrl ?? '' },

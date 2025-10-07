@@ -1,33 +1,29 @@
 
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
-import type { AnalyzedVideo, Channel } from '@/lib/types';
+import { useState, useEffect, useMemo, useCallback } from 'react';
+import type { AnalyzedVideo, Channel, ApiSettings } from '@/lib/types';
 import { Dashboard } from '@/components/dashboard/dashboard';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Sidebar, SidebarContent, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarGroup, SidebarFooter } from '@/components/ui/sidebar';
-import { AreaChart, ListVideo, Music4, Telescope, Layers, ClipboardCheck, TrendingUp, Settings, BarChart3 } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Sidebar, SidebarContent, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarGroup } from '@/components/ui/sidebar';
+import { AreaChart, ListVideo, Music4, Telescope, Layers, ClipboardCheck, TrendingUp, Settings, BarChart3, AlertTriangle, Loader2 } from 'lucide-react';
 import { useSidebar } from '@/components/ui/sidebar';
-import { DateRange } from 'react-day-picker';
-import { MOCK_ANALYSIS_DATA } from '@/lib/mock-data';
+import { useLocalStorage } from '@/hooks/use-local-storage';
+import { getAnalysisData, getVideosByChannelIds } from './actions/dashboard.actions';
 import { SettingsPage } from '@/components/settings/settings-page';
+import { INITIAL_API_SETTINGS } from '@/lib/initial-data';
+
 
 const LoadingSkeleton = () => (
   <div className="space-y-8">
     <div className="flex items-center justify-between">
       <Skeleton className="h-9 w-72" />
-      <Skeleton className="h-10 w-36" />
     </div>
-    <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
-      <Card>
-        <CardHeader><Skeleton className="h-6 w-3/4" /></CardHeader>
-        <CardContent><Skeleton className="h-64 w-full" /></CardContent>
-      </Card>
-      <Card>
-        <CardHeader><Skeleton className="h-6 w-3/4" /></CardHeader>
-        <CardContent><Skeleton className="h-64 w-full" /></CardContent>
-      </Card>
+    <div className="space-y-4 rounded-lg border bg-card p-4">
+        <Skeleton className="h-6 w-1/4" />
+        <Skeleton className="h-10 w-full" />
     </div>
     <Card>
       <CardHeader><Skeleton className="h-6 w-1/4" /></CardHeader>
@@ -40,79 +36,100 @@ const LoadingSkeleton = () => (
   </div>
 );
 
+const InitialState = ({ onGoToSettings }: { onGoToSettings: () => void }) => (
+    <Card className="w-full max-w-lg mx-auto">
+        <CardHeader className="text-center">
+            <CardTitle>Welcome to Worship Insights</CardTitle>
+            <CardDescription>To get started, please configure your YouTube API key and channel IDs in the settings.</CardDescription>
+        </CardHeader>
+        <CardContent className="flex justify-center">
+            <Button onClick={onGoToSettings}>Go to Settings</Button>
+        </CardContent>
+    </Card>
+);
+
+const LoadingState = ({ message }: { message: string }) => (
+    <Card className="w-full max-w-lg mx-auto">
+        <CardHeader className="text-center">
+            <CardTitle>Fetching & Analyzing Data</CardTitle>
+            <CardDescription>This may take a few moments...</CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col items-center justify-center space-y-4">
+            <Loader2 className="h-8 w-8 animate-spin text-primary" />
+            <p className="text-sm text-muted-foreground">{message}</p>
+        </CardContent>
+    </Card>
+);
+
+const ErrorState = ({ error, onRetry, onGoToSettings }: { error: string, onRetry: () => void, onGoToSettings: () => void }) => (
+     <Card className="w-full max-w-lg mx-auto">
+        <CardHeader className="text-center">
+             <div className="mx-auto bg-destructive/20 rounded-full p-2 w-fit mb-2">
+                <AlertTriangle className="h-6 w-6 text-destructive" />
+            </div>
+            <CardTitle>An Error Occurred</CardTitle>
+            <CardDescription>{error}</CardDescription>
+        </CardHeader>
+        <CardContent className="flex justify-center gap-4">
+            <Button variant="secondary" onClick={onRetry}>Retry</Button>
+            <Button variant="outline" onClick={onGoToSettings}>Check Settings</Button>
+        </CardContent>
+    </Card>
+);
+
+
 type AnalysisView = 'all' | 'deep-dive' | 'engagement' | 'song-trends' | 'structure' | 'scorecard' | 'trends' | 'settings';
 
 export default function Home() {
   const [analysisData, setAnalysisData] = useState<AnalyzedVideo[] | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadingMessage, setLoadingMessage] = useState('');
+  const [error, setError] = useState<string | null>(null);
   const [activeView, setActiveView] = useState<AnalysisView>('all');
-
-  // Filters
-  const [dateRange, setDateRange] = useState<DateRange | undefined>();
-  const [selectedChannelFilters, setSelectedChannelFilters] = useState<string[]>([]);
   
-  useEffect(() => {
-    // Load mock data on component mount
-    setAnalysisData(MOCK_ANALYSIS_DATA);
-    setIsLoading(false);
-  }, []);
+  const [apiSettings] = useLocalStorage<ApiSettings>('fmw-api-settings', INITIAL_API_SETTINGS);
 
-  const uniqueChannels = useMemo(() => {
-    if (!analysisData) return [];
-    const seen = new Set<string>();
-    return analysisData.reduce((acc, video) => {
-      if (!seen.has(video.channel.id)) {
-        seen.add(video.channel.id);
-        acc.push(video.channel);
+  const fetchData = useCallback(async () => {
+    setIsLoading(true);
+    setError(null);
+    setAnalysisData(null);
+    
+    const { youtubeApiKey, channelIds } = apiSettings;
+
+    if (!youtubeApiKey || channelIds.length === 0) {
+        setIsLoading(false);
+        return; // Don't fetch if key or channels are missing
+    }
+    
+    try {
+      setLoadingMessage('Fetching video list from YouTube...');
+      const videoIds = await getVideosByChannelIds(channelIds, youtubeApiKey);
+
+      if (videoIds.length === 0) {
+        throw new Error("No recent videos found for the provided channel(s).");
       }
-      return acc;
-    }, [] as Channel[]);
-  }, [analysisData]);
-  
+
+      setLoadingMessage(`Found ${videoIds.length} videos. Analyzing content... (this can take a moment)`);
+      const data = await getAnalysisData(videoIds, youtubeApiKey);
+      
+      if (data.length === 0) {
+          throw new Error("Analysis completed, but no valid data was returned. This may be due to API restrictions or data processing issues.");
+      }
+
+      setAnalysisData(data);
+    } catch (e: any) {
+      console.error(e);
+      setError(e.message || 'An unknown error occurred during data fetching and analysis.');
+    } finally {
+      setIsLoading(false);
+      setLoadingMessage('');
+    }
+  }, [apiSettings]);
+
   useEffect(() => {
-    if (uniqueChannels.length > 0 && selectedChannelFilters.length === 0) {
-      setSelectedChannelFilters(uniqueChannels.map(c => c.id));
-    }
-  }, [uniqueChannels, selectedChannelFilters.length]);
+    fetchData();
+  }, [fetchData]);
 
-  const filteredData = useMemo(() => {
-    if (!analysisData) return [];
-    let filtered = analysisData;
-    
-    // Date range filter
-    if (dateRange?.from) {
-      filtered = filtered.filter(item => {
-        const itemDate = new Date(item.uploadDate);
-        return itemDate >= (dateRange.from as Date);
-      });
-    }
-    if (dateRange?.to) {
-        filtered = filtered.filter(item => {
-            const itemDate = new Date(item.uploadDate);
-            return itemDate <= (dateRange.to as Date);
-        });
-    }
-
-    // Channel filter
-    if (selectedChannelFilters.length > 0 && uniqueChannels.length > 1) {
-      filtered = filtered.filter(item => selectedChannelFilters.includes(item.channel.id));
-    }
-    
-    return filtered;
-  }, [analysisData, dateRange, selectedChannelFilters, uniqueChannels]);
-  
-  const handleChannelFilterChange = (channelId: string, isChecked: boolean) => {
-    setSelectedChannelFilters(prev => 
-      isChecked 
-        ? [...prev, channelId] 
-        : prev.filter(id => id !== channelId)
-    );
-  };
-  
-  const clearFilters = () => {
-    setDateRange(undefined);
-    setSelectedChannelFilters(uniqueChannels.map(c => c.id));
-  }
 
   const Nav = () => {
     const { state } = useSidebar();
@@ -157,21 +174,37 @@ export default function Home() {
                     </SidebarGroup>
                 </SidebarMenu>
             </SidebarContent>
-            <SidebarFooter>
-                <SidebarMenu>
-                    <SidebarGroup>
-                        <SidebarMenuItem>
-                            <SidebarMenuButton isActive={activeView === 'settings'} onClick={() => setActiveView('settings')} tooltip={collapsible ? 'Settings' : undefined}><Settings />Settings</SidebarMenuButton>
-                        </SidebarMenuItem>
-                    </SidebarGroup>
-                </SidebarMenu>
-            </SidebarFooter>
+            <SidebarMenu>
+                <SidebarGroup>
+                    <SidebarMenuItem>
+                        <SidebarMenuButton isActive={activeView === 'settings'} onClick={() => setActiveView('settings')} tooltip={collapsible ? 'Settings' : undefined}><Settings />Settings</SidebarMenuButton>
+                    </SidebarMenuItem>
+                </SidebarGroup>
+            </SidebarMenu>
         </Sidebar>
     );
   };
 
-  const showDashboard = !isLoading && filteredData;
-  const showSettings = activeView === 'settings';
+  const renderContent = () => {
+    if (activeView === 'settings') {
+      return <SettingsPage onSettingsChanged={fetchData} />;
+    }
+
+    if (isLoading) {
+      return loadingMessage ? <LoadingState message={loadingMessage} /> : <LoadingSkeleton />;
+    }
+    
+    if (error) {
+      return <ErrorState error={error} onRetry={fetchData} onGoToSettings={() => setActiveView('settings')} />;
+    }
+
+    if (!analysisData) {
+      return <InitialState onGoToSettings={() => setActiveView('settings')} />;
+    }
+    
+    return <Dashboard data={analysisData} activeView={activeView} />;
+  }
+
 
   return (
     <div className="flex min-h-screen flex-col bg-background font-body">
@@ -180,18 +213,7 @@ export default function Home() {
         <div className="flex-1">
           <main className="flex-grow p-4 md:p-8">
             <div className="mx-auto w-full max-w-7xl">
-              {isLoading ? (
-                <LoadingSkeleton />
-              ) : showSettings ? (
-                <SettingsPage />
-              ) : showDashboard ? (
-                <Dashboard 
-                    data={filteredData}
-                    activeView={activeView} 
-                />
-              ) : (
-                <Card><CardHeader><CardTitle>No Data</CardTitle><CardDescription>There was a problem loading the mock data.</CardDescription></CardHeader></Card>
-              )}
+              {renderContent()}
             </div>
           </main>
         </div>

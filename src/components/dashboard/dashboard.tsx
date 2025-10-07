@@ -44,7 +44,7 @@ export function Dashboard({ data, activeView }: DashboardProps) {
   const uniqueChannelIds = useMemo(() => uniqueChannels.map(c => c.id), [uniqueChannels]);
 
   useEffect(() => {
-    const isSingle = uniqueChannelIds.length === 1;
+    const isSingle = uniqueChannelIds.length <= 1;
     setIsSingleChannel(isSingle);
     
     // If it's a single channel, force compare mode off.
@@ -54,7 +54,7 @@ export function Dashboard({ data, activeView }: DashboardProps) {
 
     // Set a primary channel if one isn't set or the old one is gone
     if (isSingle) {
-      setPrimaryChannelId(uniqueChannelIds[0]);
+      setPrimaryChannelId(uniqueChannelIds[0] || null);
     } else if (!primaryChannelId || !uniqueChannelIds.includes(primaryChannelId)) {
       setPrimaryChannelId(uniqueChannelIds[0] || null);
     }
