@@ -150,8 +150,7 @@ function convertTimeToSeconds(time: string): number {
 
 export async function getAnalysisData(videoIds: string[], apiKey: string): Promise<AnalyzedVideo[]> {
   if (!apiKey) {
-    console.error('YouTube API key is not configured.');
-    return [];
+    throw new Error('YouTube API key is not configured.');
   }
 
   if (!videoIds || videoIds.length === 0) {
@@ -160,6 +159,11 @@ export async function getAnalysisData(videoIds: string[], apiKey: string): Promi
   
   try {
     const allVideos = await getVideosDetails(videoIds, apiKey);
+    
+    if (!allVideos || allVideos.length === 0) {
+      console.log('No video details could be fetched for the provided IDs.');
+      return [];
+    }
     
     const allChannelIds = [...new Set(allVideos.map(v => v.channelId))];
     
