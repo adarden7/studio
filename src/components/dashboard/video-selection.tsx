@@ -13,16 +13,18 @@ import { format } from 'date-fns';
 import Image from 'next/image';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { parse as parseDuration } from 'tinyduration';
+import { RefreshCw } from 'lucide-react';
 
 type VideoSelectionProps = {
   videos: SelectableVideo[];
   onAnalyze: (selectedVideoIds: string[]) => void;
   onCancel: () => void;
+  onRefresh: () => void;
 };
 
 type DurationFilter = 'all' | 'under60' | 'over60';
 
-export function VideoSelection({ videos, onAnalyze, onCancel }: VideoSelectionProps) {
+export function VideoSelection({ videos, onAnalyze, onCancel, onRefresh }: VideoSelectionProps) {
   const [selectedVideoIds, setSelectedVideoIds] = useState<string[]>([]);
   const [durationFilter, setDurationFilter] = useState<DurationFilter>('all');
 
@@ -70,10 +72,17 @@ export function VideoSelection({ videos, onAnalyze, onCancel }: VideoSelectionPr
   return (
     <Card className="w-full max-w-4xl mx-auto animate-in fade-in-50 duration-500">
       <CardHeader>
-        <CardTitle>Select Services to Analyze</CardTitle>
-        <CardDescription>
-          Found {videos.length} videos from the last 30 days. Select the services you want to include in the analysis.
-        </CardDescription>
+        <div className="flex justify-between items-center">
+            <div>
+                <CardTitle>Select Services to Analyze</CardTitle>
+                <CardDescription>
+                Found {videos.length} videos from the last 30 days. Select the services you want to include in the analysis.
+                </CardDescription>
+            </div>
+            <Button variant="outline" size="icon" onClick={onRefresh} aria-label="Refresh video list">
+                <RefreshCw className="h-4 w-4" />
+            </Button>
+        </div>
       </CardHeader>
       <CardContent>
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between p-4 border-b">

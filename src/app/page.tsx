@@ -8,7 +8,7 @@ import { VideoSelection } from '@/components/dashboard/video-selection';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Sidebar, SidebarContent, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarGroup, SidebarFooter } from '@/components/ui/sidebar';
+import { Sidebar, SidebarContent, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarGroup } from '@/components/ui/sidebar';
 import { AreaChart, ListVideo, Music4, Telescope, Layers, ClipboardCheck, TrendingUp, Settings, BarChart3, AlertTriangle, Loader2 } from 'lucide-react';
 import { useSidebar } from '@/components/ui/sidebar';
 import { useLocalStorage } from '@/hooks/use-local-storage';
@@ -85,7 +85,7 @@ type AppState = 'initial' | 'selecting' | 'loading' | 'analyzing' | 'displaying'
 export default function Home() {
   const [appState, setAppState] = useState<AppState>('initial');
   const [selectableVideos, setSelectableVideos] = useState<SelectableVideo[]>([]);
-  const [analysisData, setAnalysisData] = useState<AnalyzedVideo[] | null>(null);
+  const [analysisData, setAnalysisData] = useLocalStorage<AnalyzedVideo[] | null>('fmw-analysis-cache', null);
   const [loadingMessage, setLoadingMessage] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [activeView, setActiveView] = useState<AnalysisView>('all');
@@ -98,7 +98,7 @@ export default function Home() {
     setHydrated(true);
   }, []);
 
-  const handleFetchVideos = useCallback(async () => {
+  const handleFetchVideos = useCallback(async (forceRefresh = false) => {
     if (abortControllerRef.current) {
         abortControllerRef.current.abort();
     }
@@ -115,6 +115,20 @@ export default function Home() {
         setAppState('initial');
         return; 
     }
+
+    // Client-side caching for selectable videos
+    if (!forceRefresh) {
+        const cachedVideoList = localStorage.getItem('fmw-selectable-videos-cache');
+        if (cachedVideoList) {
+            const { timestamp, videos, settings } = JSON.parse(cachedVideoList);
+            const cacheAge = Date.now() - timestamp;
+            if (cacheAge < 3600000 && JSON.stringify(settings) === JSON.stringify(apiSettings)) { // 1 hour cache
+                setSelectableVideos(videos);
+                setAppState('selecting');
+                return;
+            }
+        }
+    }
     
     try {
       setLoadingMessage('Fetching video list from YouTube...');
@@ -125,6 +139,12 @@ export default function Home() {
       if (videos.length === 0) {
         throw new Error("No videos found in the last 30 days for the provided channel(s).");
       }
+      
+      localStorage.setItem('fmw-selectable-videos-cache', JSON.stringify({
+          timestamp: Date.now(),
+          videos: videos,
+          settings: apiSettings,
+      }));
 
       setSelectableVideos(videos);
       setAppState('selecting');
@@ -176,7 +196,7 @@ export default function Home() {
     } finally {
         setLoadingMessage('');
     }
-  }, [apiSettings]);
+  }, [apiSettings, setAnalysisData]);
 
 
   useEffect(() => {
@@ -184,7 +204,7 @@ export default function Home() {
     setAppState('initial');
     setAnalysisData(null);
     setSelectableVideos([]);
-  }, [apiSettings]);
+  }, [apiSettings, setAnalysisData]);
 
   const handleCancel = () => {
     if (abortControllerRef.current) {
@@ -276,23 +296,23 @@ export default function Home() {
                         <CardDescription>Fetch videos from the last 30 days from your configured channels to begin.</CardDescription>
                     </CardHeader>
                     <CardContent className="flex justify-center">
-                        <Button onClick={handleFetchVideos}>Fetch Videos</Button>
+                        <Button onClick={() => handleFetchVideos(false)}>Fetch Videos</Button>
                     </CardContent>
                 </Card>
             );
         case 'loading':
             return <LoadingState message={loadingMessage} onCancel={handleCancel} />;
         case 'selecting':
-             return <VideoSelection videos={selectableVideos} onAnalyze={handleAnalyzeVideos} onCancel={handleCancel} />;
+             return <VideoSelection videos={selectableVideos} onAnalyze={handleAnalyzeVideos} onCancel={handleCancel} onRefresh={() => handleFetchVideos(true)} />;
         case 'analyzing':
             return <LoadingState message={loadingMessage} onCancel={handleCancel} />;
         case 'displaying':
             if (analysisData) {
                 return <Dashboard data={analysisData} onBack={handleBackToSelection} activeView={activeView} />;
             }
-            return <ErrorState error="No analysis data to display." onRetry={handleFetchVideos} onGoToSettings={() => setActiveView('settings')} />;
+            return <ErrorState error="No analysis data to display." onRetry={() => handleFetchVideos(false)} onGoToSettings={() => setActiveView('settings')} />;
         case 'error':
-             return <ErrorState error={error || 'An unknown error occurred.'} onRetry={handleFetchVideos} onGoToSettings={() => setActiveView('settings')} />;
+             return <ErrorState error={error || 'An unknown error occurred.'} onRetry={() => handleFetchVideos(false)} onGoToSettings={() => setActiveView('settings')} />;
         default:
             return <LoadingSkeleton />;
     }
