@@ -41,11 +41,10 @@ export function SegmentTrendChart({ data }: { data: AnalyzedVideo[] }) {
         if (!weekLabels[weekKey]) {
             try {
                 const [year, weekNum] = weekKey.split('-W');
-                const date = parse(`${year}-W${weekNum}-1`, 'yyyy-Www-i', new Date());
+                const date = parse(`${year}-W${weekNum}-1`, "y-W-i", new Date());
                 const weekStart = startOfWeek(date, { weekStartsOn: 1 });
                 weekLabels[weekKey] = format(weekStart, 'MMM d');
             } catch(e) {
-                console.error("Error parsing week key:", weekKey, e);
                 weekLabels[weekKey] = weekKey;
             }
         }

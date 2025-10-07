@@ -43,14 +43,13 @@ export function ServiceStructureTable({ data }: { data: AnalyzedVideo[] }) {
         if (!groupedData[video.weekKey]) {
              try {
                 const [year, weekNum] = video.weekKey.split('-W');
-                const date = parse(`${year}-W${weekNum}-1`, 'yyyy-Www-i', new Date());
+                const date = parse(`${year}-W${weekNum}-1`, "y-W-i", new Date());
                 const weekStart = startOfWeek(date, { weekStartsOn: 1 });
                 groupedData[video.weekKey] = {
                     weekLabel: `Week of ${format(weekStart, 'MMMM do, yyyy')}`,
                     segments: [],
                 };
              } catch(e) {
-                 console.error("Error parsing week key for grouping:", video.weekKey, e);
                  groupedData[video.weekKey] = { weekLabel: video.weekKey, segments: [] };
              }
         }

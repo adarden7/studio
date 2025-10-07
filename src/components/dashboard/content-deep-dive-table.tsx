@@ -71,11 +71,10 @@ export function ContentDeepDiveTable({ data }: { data: AnalyzedVideo[] }) {
     try {
         const [year, weekNum] = weekKey.split('-W');
         // The `parse` function needs a weekday. '1' corresponds to Monday.
-        const date = parse(`${year}-W${weekNum}-1`, 'yyyy-Www-i', new Date());
+        const date = parse(`${year}-W${weekNum}-1`, "y-W-i", new Date());
         const weekStart = startOfWeek(date, { weekStartsOn: 1 });
         return `Week of ${format(weekStart, 'MMM do')}`;
     } catch(e) {
-        console.error("Error parsing week key:", weekKey, e);
         return weekKey; // Fallback
     }
   };
