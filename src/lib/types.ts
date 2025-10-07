@@ -1,4 +1,5 @@
 
+
 'use client';
 
 export type Channel = {
@@ -46,6 +47,7 @@ export type Song = {
 };
 
 export type AnalysisResult = {
+  videoId: string; // Added to match the schema for analyzed_videos
   thematicConsistency: string;
   estimatedNumberOfSongs: number;
   songStyleClassification: 'Traditional' | 'Contemporary' | 'Hybrid';
@@ -57,7 +59,7 @@ export type AnalysisResult = {
 };
 
 export type AnalyzedVideo = RawVideo &
-  AnalysisResult & {
+  Omit<AnalysisResult, 'videoId'> & { // Omit videoId as it's the same as RawVideo's id
     channel: Channel;
     daysSinceUpload: number;
     weekKey: string; // e.g., "2023-W40"

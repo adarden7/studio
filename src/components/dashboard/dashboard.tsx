@@ -11,7 +11,7 @@ import { ServiceStructureTable } from './service-structure-table';
 import { FmwScorecardWidget } from './fmw-scorecard-widget';
 import { ArrowLeft } from 'lucide-react';
 import { SegmentTrendChart } from './segment-trend-chart';
-import { RawDataViewer } from './raw-data-viewer';
+import { PersistedDataViewer } from './persisted-data-viewer';
 import { RawSegmentDataViewer } from './raw-segment-data-viewer';
 
 
@@ -37,7 +37,7 @@ export function Dashboard({ data, activeView, onBack, setActiveView }: Dashboard
             <SegmentTrendChart data={data} />
             <SongListWidget data={data} />
             <EngagementChart data={data} />
-            <RawDataViewer />
+            <PersistedDataViewer />
             <RawSegmentDataViewer data={data} />
           </>
         );
@@ -54,7 +54,7 @@ export function Dashboard({ data, activeView, onBack, setActiveView }: Dashboard
       case 'engagement':
         return <EngagementChart data={data} />;
       case 'raw-data':
-        return <RawDataViewer />;
+        return <PersistedDataViewer />;
       case 'raw-segment-data':
         return <RawSegmentDataViewer data={data} />;
       default:
