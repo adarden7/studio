@@ -155,7 +155,7 @@ export default function Home() {
                             <SidebarMenuButton isActive={activeView === 'deep-dive'} onClick={() => setActiveView('deep-dive')} tooltip={collapsible ? 'Content deep-dive' : undefined}><ListVideo />Content Deep Dive</SidebarMenuButton>
                         </SidebarMenuItem>
                          <SidebarMenuItem>
-                            <SidebarMenuButton isActive={activeView === 'song-trends'} onClick={() => setActiveView('song-trends')} tooltip={collapsible ? 'Song trends' : undefined}><BarChart3 />Song Trends</SidebarMenuButton>
+                            <SidebarMenuButton isActive={activeView === 'song-trends'} onClick={() => setActiveView('song-trends')} tooltip={collapsible ? 'Song Trends' : undefined}><BarChart3 />Song Trends</SidebarMenuButton>
                         </SidebarMenuItem>
                         <SidebarMenuItem>
                             <SidebarMenuButton isActive={activeView === 'trends'} onClick={() => setActiveView('trends')} tooltip={collapsible ? 'Segment Trends' : undefined}><TrendingUp />Segment Trends</SidebarMenuButton>

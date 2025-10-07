@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useMemo, useState, useEffect } from 'react';
@@ -112,7 +113,7 @@ export function SongListWidget({ data }: { data: AnalyzedVideo[] }) {
       <Icon className={cn("size-5", colorClass ?? 'text-primary')} />
       <div>
         <p className="text-xs text-muted-foreground">{title}</p>
-        <p className="font-semibold text-sm">{value}</p>
+        <div className="font-semibold text-sm">{value}</div>
       </div>
     </div>
   );
