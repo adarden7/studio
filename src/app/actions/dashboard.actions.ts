@@ -6,8 +6,7 @@ import { analyzeVideoContent } from '@/ai/flows/analyze-video-content';
 import { findChannelWebsite } from '@/ai/flows/find-channel-website';
 import { analyzeThematicCoherence } from '@/ai/flows/analyze-thematic-coherence';
 import { analyzeValueAlignment } from '@/ai/flows/analyze-value-alignment';
-import { parse as parseDuration, toSeconds } from 'tinyduration';
-import { getWeek } from 'date-fns';
+import { getWeek, parseISO } from 'date-fns';
 
 const YOUTUBE_API_URL = 'https://www.googleapis.com/youtube/v3';
 
@@ -138,6 +137,7 @@ export async function getSelectableVideos(channelIds: string[], apiKey: string):
 
 
 function convertTimeToSeconds(time: string): number {
+  if (!time) return 0;
   const parts = time.split(':').map(Number);
   if (parts.length === 3) { // HH:MM:SS
     return parts[0] * 3600 + parts[1] * 60 + parts[2];
@@ -178,7 +178,7 @@ export async function getAnalysisData(videoIds: string[], apiKey: string): Promi
           analyzeValueAlignment({ videoDescription: video.description }),
         ]);
 
-        const segmentsWithDurations: ServiceSegment[] = contentAnalysis.serviceSegments.map(segment => {
+        const segmentsWithDurations: ServiceSegment[] = (contentAnalysis.serviceSegments || []).map(segment => {
             const startSeconds = convertTimeToSeconds(segment.startTime);
             const endSeconds = convertTimeToSeconds(segment.endTime);
             const durationInMinutes = Math.round((endSeconds - startSeconds) / 60);
@@ -189,9 +189,11 @@ export async function getAnalysisData(videoIds: string[], apiKey: string): Promi
             };
         });
         
-        const coherenceAnalysis = contentAnalysis.keySongHymnList.length > 0 ? await analyzeThematicCoherence({ sermonTheme: contentAnalysis.sermonTheme, songList: contentAnalysis.keySongHymnList.map(s => s.title) }) : { coherenceScore: 0 };
+        const coherenceAnalysis = (contentAnalysis.keySongHymnList || []).length > 0 
+            ? await analyzeThematicCoherence({ sermonTheme: contentAnalysis.sermonTheme, songList: contentAnalysis.keySongHymnList.map(s => s.title) }) 
+            : { coherenceScore: 0 };
         
-        const uploadDate = new Date(video.uploadDate);
+        const uploadDate = parseISO(video.uploadDate);
         const daysSinceUpload = Math.floor((new Date().getTime() - uploadDate.getTime()) / (1000 * 3600 * 24));
         const weekNumber = getWeek(uploadDate, { weekStartsOn: 1 });
         const year = uploadDate.getFullYear();
@@ -199,11 +201,11 @@ export async function getAnalysisData(videoIds: string[], apiKey: string): Promi
         
         return {
           ...video,
-          weekKey, // Add the pre-calculated weekKey
+          weekKey,
           thematicConsistency: contentAnalysis.sermonTheme,
-          estimatedNumberOfSongs: contentAnalysis.keySongHymnList.length,
+          estimatedNumberOfSongs: (contentAnalysis.keySongHymnList || []).length,
           songStyleClassification: contentAnalysis.songStyleClassification,
-          keySongHymnList: contentAnalysis.keySongHymnList,
+          keySongHymnList: contentAnalysis.keySongHymnList || [],
           segments: segmentsWithDurations,
           ...valueAlignment,
           ...coherenceAnalysis,
@@ -212,11 +214,13 @@ export async function getAnalysisData(videoIds: string[], apiKey: string): Promi
         };
       } catch (aiError) {
         console.error(`AI analysis failed for video ${video.id}:`, aiError);
-        return null; // Skip this video if AI analysis fails
+        // If AI fails, return null to skip this video from the final results.
+        return null;
       }
     });
     
     const results = await Promise.all(analysisPromises);
+    // Filter out any null results from failed analyses
     return results.filter(Boolean) as AnalyzedVideo[];
   } catch (error) {
     console.error("Error fetching or analyzing YouTube data:", error);
@@ -224,5 +228,3 @@ export async function getAnalysisData(videoIds: string[], apiKey: string): Promi
     throw error;
   }
 }
-
-    

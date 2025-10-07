@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import type { AnalyzedVideo } from '@/lib/types';

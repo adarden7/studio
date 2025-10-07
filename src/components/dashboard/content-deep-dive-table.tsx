@@ -54,6 +54,18 @@ export function ContentDeepDiveTable({ data }: { data: AnalyzedVideo[] }) {
     return weeklyData;
   }, [data]);
 
+  const getWeekLabel = (weekKey: string) => {
+    try {
+        const [year, weekNum] = weekKey.split('-W');
+        const date = parse(`${year}-W${weekNum}-1`, "y-W-i", new Date());
+        const weekStart = startOfWeek(date, { weekStartsOn: 1 });
+        return `Week of ${format(weekStart, 'MMM do')}`;
+    } catch(e) {
+        return weekKey; // Fallback
+    }
+  };
+
+
   if (!pivotedData) {
     return (
       <Card>
@@ -66,19 +78,6 @@ export function ContentDeepDiveTable({ data }: { data: AnalyzedVideo[] }) {
   }
 
   const { channels, weeks, services } = pivotedData;
-
-  const getWeekLabel = (weekKey: string) => {
-    try {
-        const [year, weekNum] = weekKey.split('-W');
-        // The `parse` function needs a weekday. '1' corresponds to Monday.
-        const date = parse(`${year}-W${weekNum}-1`, "y-W-i", new Date());
-        const weekStart = startOfWeek(date, { weekStartsOn: 1 });
-        return `Week of ${format(weekStart, 'MMM do')}`;
-    } catch(e) {
-        return weekKey; // Fallback
-    }
-  };
-
 
   return (
     <Card>
