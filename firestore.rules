@@ -1,48 +1,62 @@
 /**
- * @file Firestore Security Rules for Worship Content Analyst Application
+ * @fileoverview Firestore Security Rules for the Worship Content Analyst application.
  *
- * @core_philosophy This ruleset enforces a strict user-ownership model for user profiles
- * and allows public read access to channels, raw videos, and analyzed videos.
+ * Core Philosophy:
+ * This ruleset enforces a strict user-ownership model for user profiles.
+ * Raw channel and video data is publicly readable, but only writeable by authenticated users.
+ * Analyzed video data is also publicly readable.
  *
- * @data_structure
- * - /users/{userId}: Stores user profile information.  Only the authenticated user can read/write their own profile.
- * - /channels/{channelId}: Stores YouTube channel data. Publicly readable.
- * - /raw_videos/{videoId}: Stores raw video data. Publicly readable.
- * - /analyzed_videos/{videoId}: Stores AI analysis results for videos. Publicly readable.
+ * Data Structure:
+ * - /users/{userId}: Stores user profiles, accessible only to the owner.
+ * - /channels/{channelId}: Stores raw channel data, publicly readable.
+ * - /raw_videos/{videoId}: Stores raw video data, publicly readable.
+ * - /analyzed_videos/{videoId}: Stores analyzed video data, publicly readable.
  *
- * @key_security_decisions
- * - User profiles are strictly controlled by the authenticated user. No listing of users is allowed.
- * - Channels, raw videos, and analyzed videos are publicly readable to support open data access for analysis.
- * - Write access to channels, raw videos, and analyzed videos is denied to all users. Future iterations may allow admin roles.
+ * Key Security Decisions:
+ * - Users can only read and write their own profile data.
+ * - Listing of users is disallowed.
+ * - Raw channel and video data is publicly readable to facilitate data analysis and display.
  *
- * @denormalization_for_authorization N/A - simple data model, no need for denormalization in this iteration.
- *
- * @structural_segregation N/A - No need for structural segregation in this iteration.
  */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
     /**
-     * @description Controls access to user profile information.
+     * @description Checks if the request is authenticated.
+     */
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    /**
+     * @description Checks if the authenticated user's ID matches the provided userId.
+     */
+    function isOwner(userId) {
+      return request.auth.uid == userId;
+    }
+
+    /**
+     * @description Checks if the authenticated user's ID matches the resource's ownerId and the document exists.
+     */
+    function isExistingOwner(userId) {
+        return isOwner(userId) && resource != null;
+    }
+
+    /**
+     * @description Rules for user profiles.
      * @path /users/{userId}
-     * @allow (create) User with ID 'user123' can create their profile with the correct ID in the data.
-     * @allow (get) User with ID 'user123' can read their own profile.
-     * @allow (update) User with ID 'user123' can update their own profile.
-     * @allow (delete) User with ID 'user123' can delete their own profile.
-     * @deny All other users are denied read/write access to other user profiles.
-     * @deny (create) User with ID 'user123' cannot create a profile with ID 'user456' in the data.
-     * @principle Enforces document ownership for all operations.
+     * @allow (create) Authenticated user creates their own profile.
+     * @allow (get) Authenticated user reads their own profile.
+     * @allow (update) Authenticated user updates their own profile.
+     * @allow (delete) Authenticated user deletes their own profile.
+     * @deny (create) Authenticated user tries to create another user's profile.
+     * @deny (get) Authenticated user tries to read another user's profile.
+     * @deny (update) Authenticated user tries to update another user's profile.
+     * @deny (delete) Authenticated user tries to delete another user's profile.
+     * @principle Enforces document ownership for all operations on user profiles.
      */
     match /users/{userId} {
-      function isOwner(userId) {
-        return request.auth != null && request.auth.uid == userId;
-      }
-
-      function isExistingOwner(userId) {
-          return isOwner(userId) && resource != null;
-      }
-
       allow get: if isOwner(userId);
       allow list: if false;
       allow create: if isOwner(userId) && request.resource.data.id == userId;
@@ -51,39 +65,63 @@ service cloud.firestore {
     }
 
     /**
-     * @description Controls access to channel data.
+     * @description Rules for channel data.
      * @path /channels/{channelId}
-     * @allow (get, list) Any user can read channel data.
-     * @deny All users are denied write access.
-     * @principle Allows public read access.
+     * @allow (get) Anyone can read channel data.
+     * @allow (list) Anyone can list channel data.
+     * @allow (create) Authenticated user can create channel data.
+     * @allow (update) Authenticated user can update channel data.
+     * @allow (delete) Authenticated user can delete channel data.
+     * @deny (create) Unauthenticated user tries to create channel data.
+     * @deny (update) Unauthenticated user tries to update channel data.
+     * @deny (delete) Unauthenticated user tries to delete channel data.
+     * @principle Allows public read access for channel data; restricts write access to authenticated users.
      */
     match /channels/{channelId} {
       allow get, list: if true;
-      allow create, update, delete: if false;
+      allow create: if isSignedIn();
+      allow update: if isSignedIn() && resource != null;
+      allow delete: if isSignedIn() && resource != null;
     }
 
     /**
-     * @description Controls access to raw video data.
+     * @description Rules for raw video data.
      * @path /raw_videos/{videoId}
-     * @allow (get, list) Any user can read raw video data.
-     * @deny All users are denied write access.
-     * @principle Allows public read access.
+     * @allow (get) Anyone can read raw video data.
+     * @allow (list) Anyone can list raw video data.
+     * @allow (create) Authenticated user can create raw video data.
+     * @allow (update) Authenticated user can update raw video data.
+     * @allow (delete) Authenticated user can delete raw video data.
+     * @deny (create) Unauthenticated user tries to create raw video data.
+     * @deny (update) Unauthenticated user tries to update raw video data.
+     * @deny (delete) Unauthenticated user tries to delete raw video data.
+     * @principle Allows public read access for raw video data; restricts write access to authenticated users.
      */
     match /raw_videos/{videoId} {
       allow get, list: if true;
-      allow create, update, delete: if false;
+      allow create: if isSignedIn();
+      allow update: if isSignedIn() && resource != null;
+      allow delete: if isSignedIn() && resource != null;
     }
 
     /**
-     * @description Controls access to analyzed video data.
+     * @description Rules for analyzed video data.
      * @path /analyzed_videos/{videoId}
-     * @allow (get, list) Any user can read analyzed video data.
-     * @deny All users are denied write access.
-     * @principle Allows public read access.
+     * @allow (get) Anyone can read analyzed video data.
+     * @allow (list) Anyone can list analyzed video data.
+     * @allow (create) Authenticated user can create analyzed video data.
+     * @allow (update) Authenticated user can update analyzed video data.
+     * @allow (delete) Authenticated user can delete analyzed video data.
+     * @deny (create) Unauthenticated user tries to create analyzed video data.
+     * @deny (update) Unauthenticated user tries to update analyzed video data.
+     * @deny (delete) Unauthenticated user tries to delete analyzed video data.
+     * @principle Allows public read access for analyzed video data; restricts write access to authenticated users.
      */
     match /analyzed_videos/{videoId} {
       allow get, list: if true;
-      allow create, update, delete: if false;
+      allow create: if isSignedIn();
+      allow update: if isSignedIn() && resource != null;
+      allow delete: if isSignedIn() && resource != null;
     }
   }
 }

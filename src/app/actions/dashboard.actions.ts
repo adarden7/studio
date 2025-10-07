@@ -55,14 +55,19 @@ async function getChannelDetails(channelId: string, apiKey: string): Promise<Cha
     });
 
 
-    return {
+    const channelData: Channel = {
       id: channelId,
       name: snippet.title,
       description: snippet.description,
       avatarUrl: snippet.thumbnails.default.url,
       unsubscribedTrailer: branding?.channel?.unsubscribedTrailer,
-      websiteUrl: websiteAnalysis.website,
     };
+
+    if (websiteAnalysis.website) {
+        channelData.websiteUrl = websiteAnalysis.website;
+    }
+
+    return channelData;
   }
   throw new Error(`Could not fetch details for channel ${channelId}`);
 }
