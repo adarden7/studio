@@ -95,6 +95,18 @@ export function SongListWidget({ data }: { data: AnalyzedVideo[] }) {
     });
     return counts;
   }, [data]);
+  
+  const cumulativeNewSongsCount = useMemo(() => {
+    const newSongTitles = new Set<string>();
+    data.forEach(video => {
+        video.keySongHymnList.forEach(song => {
+            if ((songFrequency.get(song.title) || 0) <= NEW_SONG_THRESHOLD) {
+                newSongTitles.add(song.title);
+            }
+        });
+    });
+    return newSongTitles.size;
+  }, [data, songFrequency]);
 
   const weeklySongs = useMemo(() => {
     return data.reduce((acc, video) => {
@@ -155,10 +167,9 @@ export function SongListWidget({ data }: { data: AnalyzedVideo[] }) {
                   <div className="space-y-6">
                     {weeklySongs[weekKey].services.map((service, index) => {
                         const serviceAssignments = assignments[service.videoId] || {};
-                        const newSongsCount = service.songs.filter(s => (songFrequency.get(s.title) || 0) <= NEW_SONG_THRESHOLD).length;
+                        const newSongsInServiceCount = service.songs.filter(s => (songFrequency.get(s.title) || 0) <= NEW_SONG_THRESHOLD).length;
                         
-                        // Corrected Adherence Logic: 100% if on or under target, 0% if over.
-                        const newSongAdherence = newSongsCount <= worshipSettings.newSongsPerWeek ? 100 : 0;
+                        const newSongAdherence = cumulativeNewSongsCount <= (worshipSettings.newSongsPerWeek * sortedWeeks.length) ? 100 : 0;
                         
                         const genreCounts = service.songs.reduce((acc, song) => {
                             acc[song.genre] = (acc[song.genre] || 0) + 1;
@@ -261,11 +272,11 @@ export function SongListWidget({ data }: { data: AnalyzedVideo[] }) {
                                 <MetricDisplay
                                     icon={Music}
                                     title="New Songs Intro'd"
-                                    value={`${newSongsCount}`}
+                                    value={`${cumulativeNewSongsCount}`}
                                     subValue={
                                         <div className="flex flex-col items-center justify-center gap-1">
-                                            <span className="font-semibold">{newSongsCount} / {worshipSettings.newSongsPerWeek} Target</span>
-                                            <span>Adherence: {newSongAdherence.toFixed(0)}%</span>
+                                            <span className="font-semibold">{newSongsInServiceCount} in this set / {worshipSettings.newSongsPerWeek} Weekly Target</span>
+                                            <span>Period Adherence: {newSongAdherence.toFixed(0)}%</span>
                                         </div>
                                     }
                                     colorClass={newSongAdherence === 100 ? 'text-green-500' : 'text-destructive'}
