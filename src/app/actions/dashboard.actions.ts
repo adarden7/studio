@@ -160,7 +160,6 @@ export async function getAnalysisData(videoIds: string[], apiKey: string): Promi
   
   try {
     const allVideos = await getVideosDetails(videoIds, apiKey);
-    if (!allVideos || allVideos.length === 0) return [];
     
     const allChannelIds = [...new Set(allVideos.map(v => v.channelId))];
     
@@ -225,3 +224,5 @@ export async function getAnalysisData(videoIds: string[], apiKey: string): Promi
     throw error;
   }
 }
+
+    
