@@ -13,15 +13,19 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
+import { Progress } from '@/components/ui/progress';
+import { Hand, Music, Feather, CheckCircle2 } from 'lucide-react';
+import { cn } from '@/lib/utils';
 
 type WeeklySongs = {
   [week: string]: {
     weekLabel: string;
     services: {
       videoId: string;
-      channelName: string;
-      channelAvatar: string;
       videoTitle: string;
+      thematicConsistency: string;
+      coherenceScore: number;
+      songStyleClassification: 'Traditional' | 'Contemporary' | 'Hybrid';
       songs: Song[];
     }[];
   };
@@ -41,6 +45,8 @@ const intensityChartConfig = {
   },
 };
 
+const NEW_SONG_THRESHOLD = 1; // Number of times a song must appear in the last 90 days to be "known"
+
 export function SongListWidget({ data }: { data: AnalyzedVideo[] }) {
   const [users] = useLocalStorage<User[]>('fmw-users', []);
   const [assignments, setAssignments] = useLocalStorage<Record<string, ServiceAssignment>>('service-assignments', {});
@@ -59,6 +65,16 @@ export function SongListWidget({ data }: { data: AnalyzedVideo[] }) {
     }));
   };
 
+  const songFrequency = useMemo(() => {
+    const counts = new Map<string, number>();
+    data.forEach(video => {
+        video.keySongHymnList.forEach(song => {
+            counts.set(song.title, (counts.get(song.title) || 0) + 1);
+        });
+    });
+    return counts;
+  }, [data]);
+
   const weeklySongs = useMemo(() => {
     return data.reduce((acc, video) => {
       const date = new Date(video.uploadDate);
@@ -76,9 +92,10 @@ export function SongListWidget({ data }: { data: AnalyzedVideo[] }) {
       
       acc[weekKey].services.push({
         videoId: video.id,
-        channelName: video.channel.name,
-        channelAvatar: video.channel.avatarUrl,
         videoTitle: video.title,
+        thematicConsistency: video.thematicConsistency,
+        coherenceScore: video.coherenceScore,
+        songStyleClassification: video.songStyleClassification,
         songs: video.keySongHymnList,
       });
       // Sort services within the week by date
@@ -89,12 +106,22 @@ export function SongListWidget({ data }: { data: AnalyzedVideo[] }) {
   }, [data]);
   
   const sortedWeeks = Object.keys(weeklySongs).sort().reverse();
+  
+  const MetricDisplay = ({ icon: Icon, title, value, colorClass }: { icon: React.ElementType, title: string, value: string | React.ReactNode, colorClass?: string }) => (
+    <div className="flex items-center gap-2">
+      <Icon className={cn("size-5", colorClass ?? 'text-primary')} />
+      <div>
+        <p className="text-xs text-muted-foreground">{title}</p>
+        <p className="font-semibold text-sm">{value}</p>
+      </div>
+    </div>
+  );
 
   return (
-    <Card>
+    <Card className="w-full">
       <CardHeader>
         <CardTitle>Weekly Song Analysis</CardTitle>
-        <CardDescription>A detailed breakdown of songs used in services each week, including an intensity curve.</CardDescription>
+        <CardDescription>A detailed breakdown of songs used in services each week, including an intensity curve and FMW principle adherence.</CardDescription>
       </CardHeader>
       <CardContent>
         {sortedWeeks.length > 0 ? (
@@ -106,21 +133,13 @@ export function SongListWidget({ data }: { data: AnalyzedVideo[] }) {
                   <div className="space-y-6">
                     {weeklySongs[weekKey].services.map((service, index) => {
                         const serviceAssignments = assignments[service.videoId] || {};
+                        const newSongsCount = service.songs.filter(s => (songFrequency.get(s.title) || 0) <= NEW_SONG_THRESHOLD).length;
                         return (
                       <div key={index} className="p-4 rounded-lg border">
-                        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-4">
-                            <div className="flex items-center gap-3">
-                                <Image
-                                    src={service.channelAvatar}
-                                    alt={`${service.channelName} avatar`}
-                                    width={32}
-                                    height={32}
-                                    className="rounded-full"
-                                />
-                                <div>
-                                    <p className="font-semibold">{service.channelName}</p>
-                                    <p className="text-sm text-muted-foreground">{service.videoTitle}</p>
-                                </div>
+                        <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 mb-4">
+                            <div>
+                                <p className="font-semibold text-lg">{service.thematicConsistency}</p>
+                                <p className="text-sm text-muted-foreground">{service.videoTitle}</p>
                             </div>
                             <div className="grid grid-cols-2 gap-4">
                                 <div className="space-y-1">
@@ -159,6 +178,41 @@ export function SongListWidget({ data }: { data: AnalyzedVideo[] }) {
                                 </div>
                             </div>
                         </div>
+
+                        <Card className="bg-muted/50 mb-6">
+                            <CardHeader className="pb-2">
+                                <CardTitle className="text-base">FMW Song Principles</CardTitle>
+                            </CardHeader>
+                            <CardContent className="grid grid-cols-2 md:grid-cols-4 gap-4 items-start">
+                               <MetricDisplay 
+                                    icon={CheckCircle2}
+                                    title="Thematic Coherence"
+                                    value={
+                                        <div className="flex items-center gap-2">
+                                            <span>{service.coherenceScore}%</span>
+                                            <Progress value={service.coherenceScore} className="h-2 w-16" />
+                                        </div>
+                                    }
+                                    colorClass={service.coherenceScore > 85 ? 'text-green-500' : service.coherenceScore > 60 ? 'text-yellow-500' : 'text-destructive'}
+                               />
+                               <MetricDisplay 
+                                    icon={Feather}
+                                    title="Song Style"
+                                    value={<Badge variant="outline">{service.songStyleClassification}</Badge>}
+                                />
+                                <MetricDisplay
+                                    icon={Music}
+                                    title="New Songs Intro'd"
+                                    value={`${newSongsCount} song${newSongsCount !== 1 ? 's' : ''}`}
+                                    colorClass={newSongsCount > 1 ? 'text-destructive' : 'text-green-500'}
+                                />
+                                <MetricDisplay
+                                    icon={Hand}
+                                    title="Discipleship Focus"
+                                    value="N/A"
+                                />
+                            </CardContent>
+                        </Card>
                         
                         <div className="space-y-6">
                             <div>
@@ -171,21 +225,32 @@ export function SongListWidget({ data }: { data: AnalyzedVideo[] }) {
                                                 <TableHead>Genre</TableHead>
                                                 <TableHead>BPM</TableHead>
                                                 <TableHead>Key Themes</TableHead>
+                                                <TableHead>Status</TableHead>
                                             </TableRow>
                                         </TableHeader>
                                         <TableBody>
-                                        {service.songs.map((song, songIndex) => (
-                                            <TableRow key={songIndex}>
-                                                <TableCell className="font-medium">{song.title}</TableCell>
-                                                <TableCell>{song.genre}</TableCell>
-                                                <TableCell>{song.bpm}</TableCell>
-                                                <TableCell>
-                                                    <div className="flex flex-wrap gap-1">
-                                                        {song.keyThemes.map(theme => <Badge key={theme} variant="secondary">{theme}</Badge>)}
-                                                    </div>
-                                                </TableCell>
-                                            </TableRow>
-                                        ))}
+                                        {service.songs.map((song, songIndex) => {
+                                            const isNew = (songFrequency.get(song.title) || 0) <= NEW_SONG_THRESHOLD;
+                                            return (
+                                                <TableRow key={songIndex}>
+                                                    <TableCell className="font-medium">{song.title}</TableCell>
+                                                    <TableCell>{song.genre}</TableCell>
+                                                    <TableCell>{song.bpm}</TableCell>
+                                                    <TableCell>
+                                                        <div className="flex flex-wrap gap-1">
+                                                            {song.keyThemes.map(theme => <Badge key={theme} variant="secondary">{theme}</Badge>)}
+                                                        </div>
+                                                    </TableCell>
+                                                    <TableCell>
+                                                        {isNew ? (
+                                                            <Badge variant="destructive">New</Badge>
+                                                        ) : (
+                                                            <Badge variant="outline">Known</Badge>
+                                                        )}
+                                                    </TableCell>
+                                                </TableRow>
+                                            );
+                                        })}
                                         </TableBody>
                                     </Table>
                                 </div>
