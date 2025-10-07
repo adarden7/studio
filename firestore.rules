@@ -1,104 +1,76 @@
 /**
- * @file Firestore Security Rules
- * @description This ruleset enforces a user-ownership model for user profiles and allows public read access to raw and analyzed video data, but restricts write access to owners.
+ * @file Overview
+ * This ruleset enforces a user-ownership model for user profiles,
+ * allows public read access to channel and video data, and restricts
+ * write access to channels and raw videos.
  *
  * Data Structure:
- * - /users/{userId}: Stores user profile information, owned by the user with matching ID.
- * - /raw_videos/{videoId}: Stores raw video data; publicly readable, owner-only writeable.
- * - /analyzed_videos/{videoId}: Stores analyzed video data; publicly readable, owner-only writeable.
+ * - /users/{userId}: User profile information, owned by the user.
+ * - /channels/{channelId}: Public channel data.
+ * - /raw_videos/{videoId}: Public raw video data.
+ * - /analyzed_videos/{videoId}: Public AI analysis results.
  *
  * Key Security Decisions:
  * - Users can only read and write their own profile data.
- * - Raw and analyzed video data is publicly readable.
- * - Only the owner (identified by a channelId field) can create, update, or delete video data.
- * - Data validation is limited to authorization-critical fields (owner IDs) to allow for rapid prototyping.
- *
- * Denormalization for Authorization:
- * - RawVideo and AnalyzedVideo documents MUST contain a `channelId` field to identify the owner. This enables owner-only write rules without extra `get()` calls.
+ * - Channel and video data is publicly readable but write access is restricted.
  */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
     /**
-     * @description Manages user profile data, ensuring users can only access their own profile.
+     * @description Controls access to user profile documents.
      * @path /users/{userId}
-     * @allow (create) User 'user123' can create their profile if request.auth.uid == 'user123'.
-     * @allow (get, update, delete) User 'user123' can get, update, and delete their profile if request.auth.uid == 'user123'.
-     * @deny (create) User 'user456' cannot create a profile with ID 'user123' (mismatched ID).
-     * @deny (update, delete) User 'user456' cannot update or delete profile 'user123' (not the owner).
-     * @principle Enforces document ownership for all operations.
+     * @allow (create) - User with UID 'user123' can create their own profile if the document ID matches their UID.
+     * @allow (get, list, update, delete) - User with UID 'user123' can read, update, and delete their own profile.
+     * @deny (create, update, delete) - User with UID 'otherUser' cannot create, update, or delete 'user123' profile.
+     * @principle Enforces document ownership for user profiles.
      */
     match /users/{userId} {
-      // Utility function to check if the user is signed in and owns the resource.
       function isOwner(userId) {
         return request.auth != null && request.auth.uid == userId;
       }
-
       allow get: if isOwner(userId);
       allow list: if false;
-      allow create: if isOwner(userId) && request.resource.data.id == request.auth.uid;
+      allow create: if isOwner(userId) && request.resource.data.id == userId;
       allow update: if isOwner(userId) && resource.data.id == userId;
-      allow delete: if isOwner(userId);
+      allow delete: if isOwner(userId) && resource.data.id == userId;
     }
 
     /**
-     * @description Manages raw video data, allowing public reads and owner-only writes.
+     * @description Controls access to channel documents.
+     * @path /channels/{channelId}
+     * @allow (get, list) - Any user can read channel data.
+     * @deny (create, update, delete) - No user can create, update, or delete channel data through the client.
+     * @principle Allows public read access but restricts write access to channel data.
+     */
+    match /channels/{channelId} {
+      allow get, list: if true;
+      allow create, update, delete: if false;
+    }
+
+    /**
+     * @description Controls access to raw video documents.
      * @path /raw_videos/{videoId}
-     * @allow (get, list) Any user can read raw video data.
-     * @allow (create) User can create raw video data if they are the owner (channelId matches auth ID).
-     * @allow (update, delete) User can update/delete raw video data if they are the owner (channelId matches existing resource channelId).
-     * @deny (create) User cannot create raw video data with a mismatched channelId.
-     * @deny (update, delete) User cannot update/delete raw video data if they are not the owner.
-     * @principle Allows public read access while enforcing owner-only write access using the 'channelId' field.
+     * @allow (get, list) - Any user can read raw video data.
+     * @deny (create, update, delete) - No user can create, update, or delete raw video data.
+     * @principle Allows public read access but restricts write access to raw video data.
      */
     match /raw_videos/{videoId} {
-      function isSignedIn() {
-          return request.auth != null;
-      }
-
-      function isOwner(channelId) {
-        return isSignedIn() && request.auth.uid == channelId;
-      }
-
-       function isExistingOwner(channelId) {
-        return isOwner(channelId) && resource != null;
-      }
-
-
       allow get, list: if true;
-      allow create: if isSignedIn() && request.resource.data.channelId == request.auth.uid;
-      allow update: if isExistingOwner(resource.data.channelId) && request.resource.data.channelId == resource.data.channelId;
-      allow delete: if isExistingOwner(resource.data.channelId);
+      allow create, update, delete: if false;
     }
 
-    /**
-     * @description Manages analyzed video data, allowing public reads and owner-only writes.
+        /**
+     * @description Controls access to analyzed video documents.
      * @path /analyzed_videos/{videoId}
-     * @allow (get, list) Any user can read analyzed video data.
-     * @allow (create) User can create analyzed video data if they are the owner (channelId matches auth ID).
-     * @allow (update, delete) User can update/delete analyzed video data if they are the owner (channelId matches existing resource channelId).
-     * @deny (create) User cannot create analyzed video data with a mismatched channelId.
-     * @deny (update, delete) User cannot update/delete analyzed video data if they are not the owner.
-     * @principle Allows public read access while enforcing owner-only write access using the 'channelId' field.
+     * @allow (get, list) - Any user can read analyzed video data.
+     * @deny (create, update, delete) - No user can create, update, or delete analyzed video data.
+     * @principle Allows public read access but restricts write access to analyzed video data.
      */
     match /analyzed_videos/{videoId} {
-      function isSignedIn() {
-          return request.auth != null;
-      }
-
-      function isOwner(channelId) {
-        return isSignedIn() && request.auth.uid == channelId;
-      }
-
-       function isExistingOwner(channelId) {
-        return isOwner(channelId) && resource != null;
-      }
-
       allow get, list: if true;
-      allow create: if isSignedIn() && request.resource.data.channelId == request.auth.uid;
-      allow update: if isExistingOwner(resource.data.channelId) && request.resource.data.channelId == resource.data.channelId;
-      allow delete: if isExistingOwner(resource.data.channelId);
+      allow create, update, delete: if false;
     }
   }
 }
