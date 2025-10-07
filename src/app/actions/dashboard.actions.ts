@@ -20,7 +20,7 @@ export async function validateApiKey(apiKey: string): Promise<{isValid: boolean,
     const data = await response.json();
 
     if (response.status === 200 && data.items) {
-      return { isValid: true };
+      return { isValid: true, message: 'API Key is valid and has access.' };
     }
     
     if (data.error) {
@@ -100,6 +100,10 @@ export async function getVideosByChannelIds(channelIds: string[], apiKey: string
         const videoIdPromises = channelIds.map(async (channelId) => {
             const response = await fetch(`${YOUTUBE_API_URL}/search?key=${apiKey}&channelId=${channelId}&part=id&order=date&maxResults=50&type=video&publishedAfter=${threeMonthsAgo.toISOString()}`);
             const data = await response.json();
+            if (data.error) {
+                // Propagate YouTube API errors
+                throw new Error(data.error.message || `An error occurred while fetching videos for channel ${channelId}.`);
+            }
             return data.items ? data.items.map((item: any) => item.id.videoId) : [];
         });
 
@@ -108,7 +112,8 @@ export async function getVideosByChannelIds(channelIds: string[], apiKey: string
         return [...new Set(allVideoIds)];
     } catch (error) {
         console.error("Error fetching video IDs by channel:", error);
-        return [];
+        // Re-throw the error to be caught by the caller in page.tsx
+        throw error;
     }
 }
 
@@ -146,7 +151,7 @@ export async function getAnalysisData(videoIds: string[], apiKey: string): Promi
           analyzeValueAlignment({ videoDescription: video.description }),
         ]);
         
-        const coherenceAnalysis = await analyzeThematicCoherence({ sermonTheme: contentAnalysis.thematicConsistency, songList: contentAnalysis.keySongHymnList });
+        const coherenceAnalysis = contentAnalysis.keySongHymnList.length > 0 ? await analyzeThematicCoherence({ sermonTheme: contentAnalysis.thematicConsistency, songList: contentAnalysis.keySongHymnList.map(s => s.title) }) : { coherenceScore: 0 };
         
         const uploadDate = new Date(video.uploadDate);
         const daysSinceUpload = Math.floor((new Date().getTime() - uploadDate.getTime()) / (1000 * 3600 * 24));
@@ -170,6 +175,7 @@ export async function getAnalysisData(videoIds: string[], apiKey: string): Promi
     return results.filter(Boolean) as AnalyzedVideo[];
   } catch (error) {
     console.error("Error fetching or analyzing YouTube data:", error);
-    return [];
+    // Re-throw the error to be caught by the caller in page.tsx
+    throw error;
   }
 }

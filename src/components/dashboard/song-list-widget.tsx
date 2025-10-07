@@ -2,7 +2,7 @@
 
 'use client';
 
-import { useMemo, useState, useEffect } from 'react';
+import { useMemo, useState } from 'react';
 import type { AnalyzedVideo, Song, WorshipSetSettings } from '@/lib/types';
 import { useLocalStorage } from '@/hooks/use-local-storage';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -126,7 +126,7 @@ export function SongListWidget({ data }: { data: AnalyzedVideo[] }) {
     <Card className="w-full">
       <CardHeader>
         <CardTitle>Weekly Song Analysis</CardTitle>
-        <CardDescription>A detailed breakdown of songs used in services each week, including an intensity curve and FMW principle adherence.</CardDescription>
+        <CardDescription>A detailed breakdown of songs used in services each week.</CardDescription>
       </CardHeader>
       <CardContent>
         {sortedWeeks.length > 0 ? (

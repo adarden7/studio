@@ -1,8 +1,8 @@
 
 'use client';
 
-import { useState, useEffect, useMemo, useCallback } from 'react';
-import type { AnalyzedVideo, Channel, ApiSettings } from '@/lib/types';
+import { useState, useEffect, useCallback } from 'react';
+import type { AnalyzedVideo, ApiSettings } from '@/lib/types';
 import { Dashboard } from '@/components/dashboard/dashboard';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -106,7 +106,7 @@ export default function Home() {
       const videoIds = await getVideosByChannelIds(channelIds, youtubeApiKey);
 
       if (videoIds.length === 0) {
-        throw new Error("No recent videos found for the provided channel(s).");
+        throw new Error("No recent videos found for the provided channel(s). Check the channel IDs or try a different date range.");
       }
 
       setLoadingMessage(`Found ${videoIds.length} videos. Analyzing content... (this can take a moment)`);
@@ -171,16 +171,12 @@ export default function Home() {
                         <SidebarMenuItem>
                             <SidebarMenuButton isActive={activeView === 'engagement'} onClick={() => setActiveView('engagement')} tooltip={collapsible ? 'Engagement' : undefined}><AreaChart />Engagement</SidebarMenuButton>
                         </SidebarMenuItem>
+                        <SidebarMenuItem>
+                            <SidebarMenuButton isActive={activeView === 'settings'} onClick={() => setActiveView('settings')} tooltip={collapsible ? 'Settings' : undefined}><Settings />Settings</SidebarMenuButton>
+                        </SidebarMenuItem>
                     </SidebarGroup>
                 </SidebarMenu>
             </SidebarContent>
-            <SidebarMenu>
-                <SidebarGroup>
-                    <SidebarMenuItem>
-                        <SidebarMenuButton isActive={activeView === 'settings'} onClick={() => setActiveView('settings')} tooltip={collapsible ? 'Settings' : undefined}><Settings />Settings</SidebarMenuButton>
-                    </SidebarMenuItem>
-                </SidebarGroup>
-            </SidebarMenu>
         </Sidebar>
     );
   };
