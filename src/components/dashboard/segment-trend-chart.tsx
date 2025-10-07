@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useMemo, useState } from 'react';
@@ -35,8 +36,6 @@ export function SegmentTrendChart({ data }: { data: AnalyzedVideo[] }) {
     const weekLabels: { [weekKey: string]: string } = {};
 
     data.forEach(video => {
-      if (!video.segments || video.segments.length === 0) return;
-
       const date = new Date(video.uploadDate);
       const weekNumber = getWeek(date, { weekStartsOn: 1 });
       const year = date.getFullYear();
@@ -50,12 +49,12 @@ export function SegmentTrendChart({ data }: { data: AnalyzedVideo[] }) {
       if (!weeklyTotals[weekKey]) weeklyTotals[weekKey] = {};
       if (!weeklyTotalDurations[weekKey]) weeklyTotalDurations[weekKey] = { total: 0, count: 0 };
       
-      const videoTotalDuration = video.segments.reduce((acc, seg) => acc + seg.durationInMinutes, 0);
+      const videoTotalDuration = video.segments?.reduce((acc, seg) => acc + seg.durationInMinutes, 0) || 0;
       weeklyTotalDurations[weekKey].total += videoTotalDuration;
       weeklyTotalDurations[weekKey].count += 1;
 
 
-      video.segments.forEach(segment => {
+      video.segments?.forEach(segment => {
         if (!weeklyTotals[weekKey][segment.segmentName]) {
           weeklyTotals[weekKey][segment.segmentName] = { total: 0, count: 0 };
         }
@@ -64,7 +63,7 @@ export function SegmentTrendChart({ data }: { data: AnalyzedVideo[] }) {
       });
     });
     
-    const sortedWeeks = Object.keys(weeklyTotals).sort();
+    const sortedWeeks = Object.keys(weekLabels).sort();
     
     const result: WeeklySegmentData[] = sortedWeeks.map(weekKey => {
       const weeklyAverages: WeeklySegmentData = {
@@ -73,7 +72,7 @@ export function SegmentTrendChart({ data }: { data: AnalyzedVideo[] }) {
         totalDuration: weeklyTotalDurations[weekKey].total / weeklyTotalDurations[weekKey].count,
       };
       for (const segmentName of allSegmentNames) {
-        if (weeklyTotals[weekKey][segmentName]) {
+        if (weeklyTotals[weekKey]?.[segmentName]) {
           weeklyAverages[segmentName] = weeklyTotals[weekKey][segmentName].total / weeklyTotals[weekKey][segmentName].count;
         } else {
             weeklyAverages[segmentName] = 0;
