@@ -97,9 +97,8 @@ export function deleteDocumentNonBlocking(docRef: DocumentReference) {
  * Saves raw channel data to Firestore. Non-blocking.
  */
 export function setChannel(firestore: Firestore, channelId: string, data: Channel) {
-    const { websiteUrl, ...channelData } = data;
     const channelRef = doc(firestore, 'channels', channelId);
-    setDocumentNonBlocking(channelRef, channelData, { merge: true });
+    setDocumentNonBlocking(channelRef, data, { merge: true });
 }
 
 
