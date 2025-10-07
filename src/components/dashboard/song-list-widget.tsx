@@ -2,20 +2,20 @@
 'use client';
 
 import { useMemo, useState, useEffect } from 'react';
-import type { AnalyzedVideo, Song, User, ServiceAssignment } from '@/lib/types';
+import type { AnalyzedVideo, Song, User, ServiceAssignment, WorshipSetSettings } from '@/lib/types';
 import { useLocalStorage } from '@/hooks/use-local-storage';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { getWeek, startOfWeek, format } from 'date-fns';
 import Image from 'next/image';
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Label as RechartsLabel } from 'recharts';
 import { ChartContainer, ChartTooltipContent, ChartLegend, ChartLegendContent } from '@/components/ui/chart';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
 import { Progress } from '@/components/ui/progress';
-import { Hand, Music, Feather, CheckCircle2 } from 'lucide-react';
+import { Music, Feather, CheckCircle2, Percent } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 type WeeklySongs = {
@@ -39,6 +39,18 @@ const AVAILABLE_TEAMS = [
     { value: 'choir', label: 'Choir' },
 ];
 
+const INITIAL_WORSHIP_SETTINGS: WorshipSetSettings = {
+    newSongsPerWeek: 1,
+    newSongsPerMonth: 2,
+    newSongsPerQuarter: 5,
+    newSongsPerYear: 20,
+    genreDiversity: {
+        contemporary: 70,
+        gospel: 20,
+        hymn: 10,
+    }
+}
+
 const intensityChartConfig = {
   bpm: {
     label: 'BPM',
@@ -58,6 +70,7 @@ const NEW_SONG_THRESHOLD = 1; // Number of times a song must appear in the last 
 export function SongListWidget({ data }: { data: AnalyzedVideo[] }) {
   const [users] = useLocalStorage<User[]>('fmw-users', []);
   const [assignments, setAssignments] = useLocalStorage<Record<string, ServiceAssignment>>('service-assignments', {});
+  const [worshipSettings] = useLocalStorage<WorshipSetSettings>('fmw-worship-settings', INITIAL_WORSHIP_SETTINGS);
   
   const praiseLeaders = useMemo(() => 
     users.filter(u => u.roles.includes('praise_leader'))
@@ -115,13 +128,14 @@ export function SongListWidget({ data }: { data: AnalyzedVideo[] }) {
   
   const sortedWeeks = Object.keys(weeklySongs).sort().reverse();
   
-  const MetricDisplay = ({ icon: Icon, title, value, colorClass }: { icon: React.ElementType, title: string, value: string | React.ReactNode, colorClass?: string }) => (
-    <div className="flex items-start gap-2">
-      <Icon className={cn("size-5 mt-1", colorClass ?? 'text-primary')} />
-      <div>
-        <p className="text-xs text-muted-foreground">{title}</p>
-        <div className="font-semibold text-sm">{value}</div>
+  const MetricDisplay = ({ icon: Icon, title, value, subValue, colorClass }: { icon: React.ElementType, title: string, value: string | React.ReactNode, subValue?: string | React.ReactNode, colorClass?: string }) => (
+    <div className="flex flex-col items-center justify-center text-center p-3 rounded-lg border bg-background/50 h-full">
+      <div className="flex items-center gap-2 mb-1">
+        <Icon className={cn("size-5", colorClass ?? 'text-primary')} />
+        <p className="text-sm font-medium">{title}</p>
       </div>
+      <div className="text-2xl font-bold">{value}</div>
+       {subValue && <div className="text-xs text-muted-foreground">{subValue}</div>}
     </div>
   );
 
@@ -142,18 +156,20 @@ export function SongListWidget({ data }: { data: AnalyzedVideo[] }) {
                     {weeklySongs[weekKey].services.map((service, index) => {
                         const serviceAssignments = assignments[service.videoId] || {};
                         const newSongsCount = service.songs.filter(s => (songFrequency.get(s.title) || 0) <= NEW_SONG_THRESHOLD).length;
+                        const newSongAdherence = worshipSettings.newSongsPerWeek > 0 ? Math.max(0, 100 - (newSongsCount / worshipSettings.newSongsPerWeek) * 100) : 100;
                         
-                        const genreData = service.songs.reduce((acc, song) => {
+                        const genreCounts = service.songs.reduce((acc, song) => {
                             acc[song.genre] = (acc[song.genre] || 0) + 1;
                             return acc;
                         }, {} as Record<string, number>);
+                        const totalSongs = service.songs.length;
 
-                        const pieData = Object.keys(genreData).map(genre => ({
+                        const pieData = Object.keys(genreCounts).map(genre => ({
                             name: genre,
-                            value: genreData[genre],
+                            value: genreCounts[genre],
                             fill: genreChartConfig[genre as keyof typeof genreChartConfig]?.color || '#ccc',
                         }));
-
+                        
                         return (
                       <div key={index} className="p-4 rounded-lg border">
                         <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 mb-4">
@@ -203,27 +219,32 @@ export function SongListWidget({ data }: { data: AnalyzedVideo[] }) {
                             <CardHeader className="pb-2">
                                 <CardTitle className="text-base">FMW Song Principles</CardTitle>
                             </CardHeader>
-                            <CardContent className="grid grid-cols-2 md:grid-cols-4 gap-4 items-start">
+                            <CardContent className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
                                <MetricDisplay 
                                     icon={CheckCircle2}
                                     title="Thematic Coherence"
-                                    value={
-                                        <div className="flex items-center gap-2">
-                                            <span>{service.coherenceScore}%</span>
-                                            <Progress value={service.coherenceScore} className="h-2 w-16" />
-                                        </div>
-                                    }
+                                    value={`${service.coherenceScore}%`}
+                                    subValue={<Progress value={service.coherenceScore} className="h-2 w-24 mx-auto mt-1" />}
                                     colorClass={service.coherenceScore > 85 ? 'text-green-500' : service.coherenceScore > 60 ? 'text-yellow-500' : 'text-destructive'}
                                />
-                                <div className="flex flex-col">
-                                    <h4 className="text-xs text-muted-foreground mb-1">Genre Mix</h4>
-                                    <ChartContainer config={genreChartConfig} className="min-h-[100px] w-full max-w-[200px]">
+                                <div className="flex flex-col items-center justify-center text-center p-3 rounded-lg border bg-background/50 h-full">
+                                     <div className="flex items-center gap-2 mb-1">
+                                        <Percent className="size-5 text-primary" />
+                                        <p className="text-sm font-medium">Genre Mix</p>
+                                    </div>
+                                    <ChartContainer config={genreChartConfig} className="min-h-[120px] w-full max-w-[200px]">
                                         <PieChart margin={{ top: 10, bottom: 10 }} accessibilityLayer>
                                             <Tooltip content={<ChartTooltipContent nameKey="name" hideLabel />} />
-                                            <Pie data={pieData} dataKey="value" nameKey="name" cx="50%" cy="50%" innerRadius={20} outerRadius={40} labelLine={false} label>
-                                                {pieData.map((entry) => (
+                                            <Pie data={pieData} dataKey="value" nameKey="name" cx="50%" cy="50%" innerRadius={25} outerRadius={45} labelLine={false} label>
+                                                {pieData.map((entry, idx) => (
                                                     <Cell key={`cell-${entry.name}`} fill={entry.fill} />
                                                 ))}
+                                                <RechartsLabel
+                                                    value={`${Math.round((pieData[0].value / totalSongs) * 100)}%`}
+                                                    position="center"
+                                                    fill="hsl(var(--foreground))"
+                                                    className="text-lg font-bold"
+                                                />
                                             </Pie>
                                         </PieChart>
                                     </ChartContainer>
@@ -232,13 +253,13 @@ export function SongListWidget({ data }: { data: AnalyzedVideo[] }) {
                                 <MetricDisplay
                                     icon={Music}
                                     title="New Songs Intro'd"
-                                    value={`${newSongsCount} song${newSongsCount !== 1 ? 's' : ''}`}
-                                    colorClass={newSongsCount > 1 ? 'text-destructive' : 'text-green-500'}
-                                />
-                                <MetricDisplay
-                                    icon={Hand}
-                                    title="Discipleship Focus"
-                                    value="N/A"
+                                    value={`${newSongsCount}`}
+                                    subValue={
+                                        <div className="flex items-center justify-center gap-2">
+                                            <span>Adherence: {newSongAdherence.toFixed(0)}%</span>
+                                        </div>
+                                    }
+                                    colorClass={newSongsCount > worshipSettings.newSongsPerWeek ? 'text-destructive' : 'text-green-500'}
                                 />
                             </CardContent>
                         </Card>
@@ -317,3 +338,5 @@ export function SongListWidget({ data }: { data: AnalyzedVideo[] }) {
     </Card>
   );
 }
+
+    
