@@ -3,7 +3,7 @@
 'use client';
 
 import { useMemo, useState, useEffect } from 'react';
-import type { AnalyzedVideo, Song, User, ServiceAssignment, WorshipSetSettings } from '@/lib/types';
+import type { AnalyzedVideo, Song, WorshipSetSettings } from '@/lib/types';
 import { useLocalStorage } from '@/hooks/use-local-storage';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
@@ -12,12 +12,11 @@ import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContai
 import { ChartContainer, ChartTooltipContent } from '@/components/ui/chart';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
 import { Progress } from '@/components/ui/progress';
-import { Music, CheckCircle2, Percent, Users, GitBranch } from 'lucide-react';
+import { Music, CheckCircle2, Percent } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { AVAILABLE_TEAMS, INITIAL_WORSHIP_SETTINGS } from '@/lib/initial-data';
+import { INITIAL_WORSHIP_SETTINGS } from '@/lib/initial-data';
 
 type WeeklySongs = {
   [week: string]: {
@@ -55,23 +54,7 @@ const genreChartConfig = {
 const NEW_SONG_THRESHOLD = 1; // Number of times a song must appear in the last 90 days to be "known"
 
 export function SongListWidget({ data }: { data: AnalyzedVideo[] }) {
-  const [users] = useLocalStorage<User[]>('fmw-users', []);
-  const [assignments, setAssignments] = useLocalStorage<Record<string, ServiceAssignment>>('service-assignments', {});
   const [worshipSettings] = useLocalStorage<WorshipSetSettings>('fmw-worship-settings', INITIAL_WORSHIP_SETTINGS);
-  
-  const praiseLeaders = useMemo(() => 
-    users.filter(u => u.roles.includes('praise-leader'))
-  , [users]);
-
-  const handleAssignmentChange = (videoId: string, type: 'praiseLeaderId' | 'praiseTeam', value: string) => {
-    setAssignments(prev => ({
-        ...prev,
-        [videoId]: {
-            ...prev[videoId],
-            [type]: value,
-        }
-    }));
-  };
 
   const songFrequency = useMemo(() => {
     const counts = new Map<string, number>();
@@ -154,7 +137,6 @@ export function SongListWidget({ data }: { data: AnalyzedVideo[] }) {
                 <AccordionContent>
                   <div className="space-y-6">
                     {weeklySongs[weekKey].services.map((service, index) => {
-                        const serviceAssignments = assignments[service.videoId] || {};
                         const newSongsInServiceCount = service.songs.filter(s => (songFrequency.get(s.title) || 0) <= NEW_SONG_THRESHOLD).length;
                         
                         const newSongAdherence = newSongsInServiceCount <= worshipSettings.newSongsPerWeek 
@@ -182,42 +164,6 @@ export function SongListWidget({ data }: { data: AnalyzedVideo[] }) {
                             <div>
                                 <p className="font-semibold text-lg">{service.thematicConsistency}</p>
                                 <p className="text-sm text-muted-foreground">{service.videoTitle}</p>
-                            </div>
-                            <div className="grid grid-cols-2 gap-4">
-                                <div className="space-y-1">
-                                    <Label htmlFor={`leader-select-${service.videoId}`}>Praise Leader</Label>
-                                    <Select 
-                                        value={serviceAssignments.praiseLeaderId}
-                                        onValueChange={(value) => handleAssignmentChange(service.videoId, 'praiseLeaderId', value)}
-                                    >
-                                        <SelectTrigger id={`leader-select-${service.videoId}`} className="w-full">
-                                            <SelectValue placeholder="Assign Leader" />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            <SelectItem value="unassigned">Unassigned</SelectItem>
-                                            {praiseLeaders.map(leader => (
-                                                <SelectItem key={leader.id} value={leader.id}>{leader.name}</SelectItem>
-                                            ))}
-                                        </SelectContent>
-                                    </Select>
-                                </div>
-                                <div className="space-y-1">
-                                    <Label htmlFor={`team-select-${service.videoId}`}>Praise Team</Label>
-                                    <Select
-                                        value={serviceAssignments.praiseTeam}
-                                        onValueChange={(value) => handleAssignmentChange(service.videoId, 'praiseTeam', value)}
-                                    >
-                                        <SelectTrigger id={`team-select-${service.videoId}`} className="w-full">
-                                            <SelectValue placeholder="Assign Team" />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            <SelectItem value="unassigned">Unassigned</SelectItem>
-                                            {AVAILABLE_TEAMS.map(team => (
-                                                <SelectItem key={team.value} value={team.value}>{team.label}</SelectItem>
-                                            ))}
-                                        </SelectContent>
-                                    </Select>
-                                </div>
                             </div>
                         </div>
 
