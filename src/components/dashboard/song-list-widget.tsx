@@ -8,8 +8,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { getWeek, startOfWeek, format } from 'date-fns';
 import Image from 'next/image';
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
-import { ChartContainer, ChartTooltipContent } from '@/components/ui/chart';
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
+import { ChartContainer, ChartTooltipContent, ChartLegend, ChartLegendContent } from '@/components/ui/chart';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -45,6 +45,13 @@ const intensityChartConfig = {
     color: 'hsl(var(--chart-1))',
   },
 };
+
+const genreChartConfig = {
+  Contemporary: { label: 'Contemporary', color: 'hsl(var(--chart-1))' },
+  Gospel: { label: 'Gospel', color: 'hsl(var(--chart-2))' },
+  Hymn: { label: 'Hymn', color: 'hsl(var(--chart-3))' },
+};
+
 
 const NEW_SONG_THRESHOLD = 1; // Number of times a song must appear in the last 90 days to be "known"
 
@@ -109,8 +116,8 @@ export function SongListWidget({ data }: { data: AnalyzedVideo[] }) {
   const sortedWeeks = Object.keys(weeklySongs).sort().reverse();
   
   const MetricDisplay = ({ icon: Icon, title, value, colorClass }: { icon: React.ElementType, title: string, value: string | React.ReactNode, colorClass?: string }) => (
-    <div className="flex items-center gap-2">
-      <Icon className={cn("size-5", colorClass ?? 'text-primary')} />
+    <div className="flex items-start gap-2">
+      <Icon className={cn("size-5 mt-1", colorClass ?? 'text-primary')} />
       <div>
         <p className="text-xs text-muted-foreground">{title}</p>
         <div className="font-semibold text-sm">{value}</div>
@@ -126,7 +133,7 @@ export function SongListWidget({ data }: { data: AnalyzedVideo[] }) {
       </CardHeader>
       <CardContent>
         {sortedWeeks.length > 0 ? (
-          <Accordion type="single" collapsible className="w-full">
+          <Accordion type="single" collapsible className="w-full" defaultValue={sortedWeeks[0]}>
             {sortedWeeks.map(weekKey => (
               <AccordionItem value={weekKey} key={weekKey}>
                 <AccordionTrigger className="font-semibold text-lg">{weeklySongs[weekKey].weekLabel}</AccordionTrigger>
@@ -135,6 +142,18 @@ export function SongListWidget({ data }: { data: AnalyzedVideo[] }) {
                     {weeklySongs[weekKey].services.map((service, index) => {
                         const serviceAssignments = assignments[service.videoId] || {};
                         const newSongsCount = service.songs.filter(s => (songFrequency.get(s.title) || 0) <= NEW_SONG_THRESHOLD).length;
+                        
+                        const genreData = service.songs.reduce((acc, song) => {
+                            acc[song.genre] = (acc[song.genre] || 0) + 1;
+                            return acc;
+                        }, {} as Record<string, number>);
+
+                        const pieData = Object.keys(genreData).map(genre => ({
+                            name: genre,
+                            value: genreData[genre],
+                            fill: genreChartConfig[genre as keyof typeof genreChartConfig]?.color || '#ccc',
+                        }));
+
                         return (
                       <div key={index} className="p-4 rounded-lg border">
                         <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 mb-4">
@@ -196,11 +215,20 @@ export function SongListWidget({ data }: { data: AnalyzedVideo[] }) {
                                     }
                                     colorClass={service.coherenceScore > 85 ? 'text-green-500' : service.coherenceScore > 60 ? 'text-yellow-500' : 'text-destructive'}
                                />
-                               <MetricDisplay 
-                                    icon={Feather}
-                                    title="Song Style"
-                                    value={<Badge variant="outline">{service.songStyleClassification}</Badge>}
-                                />
+                                <div className="flex flex-col">
+                                    <h4 className="text-xs text-muted-foreground mb-1">Genre Mix</h4>
+                                    <ChartContainer config={genreChartConfig} className="min-h-[100px] w-full max-w-[200px]">
+                                        <PieChart margin={{ top: 10, bottom: 10 }} accessibilityLayer>
+                                            <Tooltip content={<ChartTooltipContent nameKey="name" hideLabel />} />
+                                            <Pie data={pieData} dataKey="value" nameKey="name" cx="50%" cy="50%" innerRadius={20} outerRadius={40} labelLine={false} label>
+                                                {pieData.map((entry) => (
+                                                    <Cell key={`cell-${entry.name}`} fill={entry.fill} />
+                                                ))}
+                                            </Pie>
+                                        </PieChart>
+                                    </ChartContainer>
+                                </div>
+
                                 <MetricDisplay
                                     icon={Music}
                                     title="New Songs Intro'd"
