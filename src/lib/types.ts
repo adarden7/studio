@@ -5,6 +5,8 @@ export type Channel = {
   name: string;
   avatarUrl: string;
   websiteUrl?: string;
+  description?: string;
+  unsubscribedTrailer?: string;
 };
 
 export type RawVideo = {

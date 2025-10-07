@@ -58,7 +58,9 @@ async function getChannelDetails(channelId: string, apiKey: string): Promise<Cha
     return {
       id: channelId,
       name: snippet.title,
+      description: snippet.description,
       avatarUrl: snippet.thumbnails.default.url,
+      unsubscribedTrailer: branding?.channel?.unsubscribedTrailer,
       websiteUrl: websiteAnalysis.website,
     };
   }
@@ -172,76 +174,87 @@ export async function getAnalysisData(videoIds: string[], apiKey: string): Promi
     return [];
   }
   
+  let allVideos: RawVideo[] = [];
   try {
-    const allVideos = await getVideosDetails(videoIds, apiKey);
-    
-    const allChannelIds = [...new Set(allVideos.map(v => v.channelId))];
-    
-    const channelDetailsMap = new Map<string, Channel>();
+     allVideos = await getVideosDetails(videoIds, apiKey);
+  } catch (error) {
+    console.error("Error fetching video details in getAnalysisData:", error);
+    // If we can't get video details, we can't proceed.
+    throw new Error("Failed to retrieve essential video data from YouTube.");
+  }
+  
+  if (allVideos.length === 0) {
+    return [];
+  }
+  
+  const allChannelIds = [...new Set(allVideos.map(v => v.channelId))];
+  const channelDetailsMap = new Map<string, Channel>();
+
+  try {
     const channelDetailsPromises = allChannelIds.map(id => getChannelDetails(id, apiKey));
     const channelDetailsArray = await Promise.all(channelDetailsPromises);
     channelDetailsArray.forEach(ch => channelDetailsMap.set(ch.id, ch));
-
-    const analysisPromises = allVideos.map(async (video) => {
-      const channel = channelDetailsMap.get(video.channelId);
-      if (!channel) return null;
-
-      try {
-        const [contentAnalysis, valueAlignment] = await Promise.all([
-          analyzeVideoContent({ videoId: video.id, videoTitle: video.title, videoDescription: video.description }),
-          analyzeValueAlignment({ videoDescription: video.description }),
-        ]);
-
-        const segmentsWithDurations: ServiceSegment[] = (contentAnalysis.serviceSegments || []).map(segment => {
-            const startSeconds = convertTimeToSeconds(segment.startTime);
-            const endSeconds = convertTimeToSeconds(segment.endTime);
-            const durationInMinutes = Math.round((endSeconds - startSeconds) / 60);
-            return {
-                segmentName: segment.segmentName,
-                durationInMinutes: durationInMinutes,
-                leader: segment.leader || 'N/A',
-            };
-        });
-        
-        const coherenceAnalysis = (contentAnalysis.keySongHymnList || []).length > 0 
-            ? await analyzeThematicCoherence({ sermonTheme: contentAnalysis.sermonTheme, songList: contentAnalysis.keySongHymnList.map(s => s.title) }) 
-            : { coherenceScore: 0 };
-        
-        const uploadDate = parseISO(video.uploadDate);
-        const daysSinceUpload = Math.floor((new Date().getTime() - uploadDate.getTime()) / (1000 * 3600 * 24));
-        const weekNumber = getWeek(uploadDate, { weekStartsOn: 1 });
-        const year = uploadDate.getFullYear();
-        const weekKey = `${year}-W${weekNumber.toString().padStart(2, '0')}`;
-        
-        const analyzedData: AnalyzedVideo = {
-          ...video,
-          weekKey,
-          thematicConsistency: contentAnalysis.sermonTheme,
-          estimatedNumberOfSongs: (contentAnalysis.keySongHymnList || []).length,
-          songStyleClassification: contentAnalysis.songStyleClassification,
-          keySongHymnList: contentAnalysis.keySongHymnList || [],
-          segments: segmentsWithDurations,
-          ...valueAlignment,
-          ...coherenceAnalysis,
-          channel,
-          daysSinceUpload,
-        };
-
-        return analyzedData;
-
-      } catch (aiError) {
-        console.error(`AI analysis failed for video ${video.id}:`, aiError);
-        // If AI fails, return null to skip this video from the final results.
-        return null;
-      }
-    });
-    
-    const results = await Promise.all(analysisPromises);
-    // Filter out any null results from failed analyses
-    return results.filter(Boolean) as AnalyzedVideo[];
   } catch (error) {
-    console.error("Error fetching or analyzing YouTube data:", error);
-    // Re-throw the error to be caught by the caller in page.tsx
-    throw error;
+     console.error("Error fetching channel details in getAnalysisData:", error);
+     throw new Error("Failed to retrieve essential channel data from YouTube.");
   }
+
+  const analysisPromises = allVideos.map(async (video) => {
+    const channel = channelDetailsMap.get(video.channelId);
+    // If channel info is missing for a video, we cannot fully process it. Skip.
+    if (!channel) return null;
+
+    try {
+      const [contentAnalysis, valueAlignment] = await Promise.all([
+        analyzeVideoContent({ videoId: video.id, videoTitle: video.title, videoDescription: video.description }),
+        analyzeValueAlignment({ videoDescription: video.description }),
+      ]);
+
+      const segmentsWithDurations: ServiceSegment[] = (contentAnalysis.serviceSegments || []).map(segment => {
+          const startSeconds = convertTimeToSeconds(segment.startTime);
+          const endSeconds = convertTimeToSeconds(segment.endTime);
+          const durationInMinutes = Math.round((endSeconds - startSeconds) / 60);
+          return {
+              segmentName: segment.segmentName,
+              durationInMinutes: durationInMinutes,
+              leader: segment.leader || 'N/A',
+          };
+      });
+      
+      const coherenceAnalysis = (contentAnalysis.keySongHymnList || []).length > 0 
+          ? await analyzeThematicCoherence({ sermonTheme: contentAnalysis.sermonTheme, songList: contentAnalysis.keySongHymnList.map(s => s.title) }) 
+          : { coherenceScore: 0 };
+      
+      const uploadDate = parseISO(video.uploadDate);
+      const daysSinceUpload = Math.floor((new Date().getTime() - uploadDate.getTime()) / (1000 * 3600 * 24));
+      const weekNumber = getWeek(uploadDate, { weekStartsOn: 1 });
+      const year = uploadDate.getFullYear();
+      const weekKey = `${year}-W${weekNumber.toString().padStart(2, '0')}`;
+      
+      const analyzedData: AnalyzedVideo = {
+        ...video,
+        weekKey,
+        thematicConsistency: contentAnalysis.sermonTheme,
+        estimatedNumberOfSongs: (contentAnalysis.keySongHymnList || []).length,
+        songStyleClassification: contentAnalysis.songStyleClassification,
+        keySongHymnList: contentAnalysis.keySongHymnList || [],
+        segments: segmentsWithDurations,
+        ...valueAlignment,
+        ...coherenceAnalysis,
+        channel,
+        daysSinceUpload,
+      };
+
+      return analyzedData;
+
+    } catch (aiError) {
+      console.error(`AI analysis failed for video ${video.id}:`, aiError);
+      // If AI fails, return null to skip this video from the final results.
+      return null;
+    }
+  });
+  
+  const results = await Promise.all(analysisPromises);
+  // Filter out any null results from failed analyses
+  return results.filter(Boolean) as AnalyzedVideo[];
 }

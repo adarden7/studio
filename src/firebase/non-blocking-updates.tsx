@@ -14,7 +14,7 @@ import {
 } from 'firebase/firestore';
 import { errorEmitter } from '@/firebase/error-emitter';
 import {FirestorePermissionError} from '@/firebase/errors';
-import type { RawVideo, AnalyzedVideo } from '@/lib/types';
+import type { RawVideo, AnalyzedVideo, Channel } from '@/lib/types';
 
 
 /**
@@ -94,9 +94,18 @@ export function deleteDocumentNonBlocking(docRef: DocumentReference) {
 }
 
 /**
+ * Saves raw channel data to Firestore. Non-blocking.
+ */
+export function setChannel(firestore: Firestore, channelId: string, data: Omit<Channel, 'id' | 'websiteUrl'>) {
+    const channelRef = doc(firestore, 'channels', channelId);
+    setDocumentNonBlocking(channelRef, data, { merge: true });
+}
+
+
+/**
  * Saves raw video data to Firestore. Non-blocking.
  */
-export function setRawVideo(firestore: Firestore, videoId: string, data: Omit<RawVideo, 'id'>) {
+export function setRawVideo(firestore: Firestore, videoId: string, data: RawVideo) {
     const videoRef = doc(firestore, 'raw_videos', videoId);
     setDocumentNonBlocking(videoRef, data, { merge: true });
 }
@@ -104,7 +113,7 @@ export function setRawVideo(firestore: Firestore, videoId: string, data: Omit<Ra
 /**
  * Saves analyzed video data to Firestore. Non-blocking.
  */
-export function setAnalyzedVideo(firestore: Firestore, videoId: string, data: Omit<AnalyzedVideo, 'id' | 'channel' | 'daysSinceUpload' | 'weekKey' | 'rawVideo'>) {
+export function setAnalyzedVideo(firestore: Firestore, videoId: string, data: Omit<AnalyzedVideo, 'id' | 'channel' | 'daysSinceUpload' | 'weekKey' | 'rawVideo' | 'viewCount' | 'commentCount' | 'duration' | 'uploadDate' | 'description' | 'title' | 'channelId'>) {
     const analysisRef = doc(firestore, 'analyzed_videos', videoId);
     setDocumentNonBlocking(analysisRef, data, { merge: true });
 }

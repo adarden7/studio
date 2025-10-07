@@ -16,7 +16,7 @@ import { getAnalysisData, getSelectableVideos } from './actions/dashboard.action
 import { SettingsPage } from '@/components/settings/settings-page';
 import { INITIAL_API_SETTINGS } from '@/lib/initial-data';
 import { useFirestore } from '@/firebase';
-import { setRawVideo, setAnalyzedVideo } from '@/firebase/non-blocking-updates';
+import { setRawVideo, setAnalyzedVideo, setChannel } from '@/firebase/non-blocking-updates';
 
 
 const LoadingSkeleton = () => (
@@ -105,10 +105,28 @@ export default function Home() {
   // Effect to persist data to Firestore after analysis is complete
   useEffect(() => {
     if (appState === 'displaying' && analysisData && firestore) {
+      const persistedChannels = new Set<string>();
+
       for (const video of analysisData) {
-        // Persist raw data
+        // Persist channel data only once
+        if (!persistedChannels.has(video.channel.id)) {
+          const { websiteUrl, ...channelData } = video.channel;
+          setChannel(firestore, channelData.id, channelData);
+          persistedChannels.add(video.channel.id);
+        }
+
+        // Persist raw video data
         const { channel, daysSinceUpload, weekKey, ...rawVideo } = video;
-        setRawVideo(firestore, video.id, rawVideo);
+        setRawVideo(firestore, video.id, {
+            id: rawVideo.id,
+            title: rawVideo.title,
+            description: rawVideo.description,
+            viewCount: rawVideo.viewCount,
+            commentCount: rawVideo.commentCount,
+            uploadDate: rawVideo.uploadDate,
+            duration: rawVideo.duration,
+            channelId: rawVideo.channelId,
+        });
 
         // Persist analyzed data
         setAnalyzedVideo(firestore, video.id, {

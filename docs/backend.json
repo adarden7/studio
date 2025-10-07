@@ -23,6 +23,20 @@
         "channelIds"
       ]
     },
+    "Channel": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Channel",
+      "type": "object",
+      "description": "Represents raw channel data scraped from the YouTube API.",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "avatarUrl": { "type": "string", "format": "uri" },
+        "unsubscribedTrailer": { "type": "string" }
+      },
+      "required": ["id", "name", "avatarUrl"]
+    },
     "RawVideo": {
       "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "RawVideo",
@@ -38,7 +52,7 @@
         "duration": { "type": "string" },
         "channelId": { "type": "string" }
       },
-      "required": ["id", "title", "uploadDate", "channelId"]
+      "required": ["id", "title", "uploadDate", "channelId", "viewCount", "commentCount", "duration"]
     },
     "AnalyzedVideo": {
       "$schema": "http://json-schema.org/draft-07/schema#",
@@ -74,6 +88,10 @@
     "/users/{userId}": {
       "schema": { "$ref": "#/entities/UserProfile" },
       "description": "Stores user profile information, linking a user to their list of tracked channels."
+    },
+    "/channels/{channelId}": {
+      "schema": { "$ref": "#/entities/Channel" },
+      "description": "Stores the raw, unprocessed data for each YouTube channel, scraped directly from the API."
     },
     "/raw_videos/{videoId}": {
       "schema": { "$ref": "#/entities/RawVideo" },

@@ -10,6 +10,21 @@ import { useMemoFirebase } from '@/firebase/provider';
 import { collection, query, orderBy, limit } from 'firebase/firestore';
 import { useFirestore } from '@/firebase/provider';
 import { Skeleton } from '../ui/skeleton';
+import { parse as parseDuration } from 'tinyduration';
+
+const formatVideoDuration = (duration?: string) => {
+  if (!duration) return 'N/A';
+  try {
+    const d = parseDuration(duration);
+    const parts: string[] = [];
+    if (d.hours) parts.push(`${d.hours}h`);
+    if (d.minutes) parts.push(`${d.minutes}m`);
+    if (d.seconds) parts.push(`${d.seconds}s`);
+    return parts.join(' ');
+  } catch (e) {
+    return 'Invalid';
+  }
+};
 
 export function RawDataViewer() {
   const firestore = useFirestore();
@@ -36,8 +51,9 @@ export function RawDataViewer() {
               <TableRow>
                 <TableHead>Video Title</TableHead>
                 <TableHead>Upload Date</TableHead>
-                <TableHead>View Count</TableHead>
-                <TableHead>Channel ID</TableHead>
+                <TableHead>Views</TableHead>
+                <TableHead>Comments</TableHead>
+                <TableHead>Duration</TableHead>
                 <TableHead>Video ID</TableHead>
               </TableRow>
             </TableHeader>
@@ -48,7 +64,8 @@ export function RawDataViewer() {
                     <TableCell><Skeleton className="h-5 w-48" /></TableCell>
                     <TableCell><Skeleton className="h-5 w-24" /></TableCell>
                     <TableCell><Skeleton className="h-5 w-16" /></TableCell>
-                    <TableCell><Skeleton className="h-5 w-32" /></TableCell>
+                    <TableCell><Skeleton className="h-5 w-16" /></TableCell>
+                    <TableCell><Skeleton className="h-5 w-16" /></TableCell>
                     <TableCell><Skeleton className="h-5 w-24" /></TableCell>
                   </TableRow>
                 ))
@@ -57,14 +74,15 @@ export function RawDataViewer() {
                   <TableRow key={video.id}>
                     <TableCell className="font-medium max-w-xs truncate">{video.title}</TableCell>
                     <TableCell>{format(new Date(video.uploadDate), 'PPP')}</TableCell>
-                    <TableCell>{video.viewCount.toLocaleString()}</TableCell>
-                    <TableCell className="font-mono text-xs">{video.channelId}</TableCell>
+                    <TableCell>{(video.viewCount || 0).toLocaleString()}</TableCell>
+                    <TableCell>{(video.commentCount || 0).toLocaleString()}</TableCell>
+                    <TableCell>{formatVideoDuration(video.duration)}</TableCell>
                     <TableCell className="font-mono text-xs">{video.id}</TableCell>
                   </TableRow>
                 ))
               ) : (
                 <TableRow>
-                  <TableCell colSpan={5} className="h-24 text-center">
+                  <TableCell colSpan={6} className="h-24 text-center">
                     No raw video data found in the database.
                   </TableCell>
                 </TableRow>
