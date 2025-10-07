@@ -124,6 +124,7 @@ export async function getSelectableVideos(channelIds: string[], apiKey: string):
             id: video.id,
             title: video.title,
             uploadDate: video.uploadDate,
+            duration: video.duration,
             channel: channelDetailsMap.get(video.channelId)!
         })).sort((a,b) => new Date(b.uploadDate).getTime() - new Date(a.uploadDate).getTime());
 

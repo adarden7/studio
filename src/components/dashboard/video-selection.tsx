@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import type { SelectableVideo } from '@/lib/types';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -11,6 +11,8 @@ import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import { format } from 'date-fns';
 import Image from 'next/image';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { parse as parseDuration } from 'tinyduration';
 
 type VideoSelectionProps = {
   videos: SelectableVideo[];
@@ -18,8 +20,30 @@ type VideoSelectionProps = {
   onCancel: () => void;
 };
 
+type DurationFilter = 'all' | 'under60' | 'over60';
+
 export function VideoSelection({ videos, onAnalyze, onCancel }: VideoSelectionProps) {
   const [selectedVideoIds, setSelectedVideoIds] = useState<string[]>([]);
+  const [durationFilter, setDurationFilter] = useState<DurationFilter>('all');
+
+  const filteredVideos = useMemo(() => {
+    if (durationFilter === 'all') {
+      return videos;
+    }
+    return videos.filter(video => {
+      if (!video.duration) return false;
+      try {
+        const durationObj = parseDuration(video.duration);
+        const totalMinutes = (durationObj.hours || 0) * 60 + (durationObj.minutes || 0) + (durationObj.seconds || 0) / 60;
+        if (durationFilter === 'under60') return totalMinutes < 60;
+        if (durationFilter === 'over60') return totalMinutes >= 60;
+        return true;
+      } catch (e) {
+        console.error('Error parsing duration:', video.duration, e);
+        return false;
+      }
+    });
+  }, [videos, durationFilter]);
 
   const handleToggle = (videoId: string) => {
     setSelectedVideoIds(prev =>
@@ -30,10 +54,10 @@ export function VideoSelection({ videos, onAnalyze, onCancel }: VideoSelectionPr
   };
 
   const handleToggleAll = () => {
-    if (selectedVideoIds.length === videos.length) {
+    if (selectedVideoIds.length === filteredVideos.length) {
       setSelectedVideoIds([]);
     } else {
-      setSelectedVideoIds(videos.map(v => v.id));
+      setSelectedVideoIds(filteredVideos.map(v => v.id));
     }
   };
 
@@ -52,19 +76,38 @@ export function VideoSelection({ videos, onAnalyze, onCancel }: VideoSelectionPr
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <div className="flex items-center space-x-2 p-4 border-b">
-            <Checkbox
-                id="toggle-all"
-                checked={selectedVideoIds.length > 0 && selectedVideoIds.length === videos.length}
-                onCheckedChange={handleToggleAll}
-            />
-            <Label htmlFor="toggle-all" className="font-semibold">
-                Select All ({selectedVideoIds.length} / {videos.length})
-            </Label>
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between p-4 border-b">
+            <div className="flex items-center space-x-2">
+                <Checkbox
+                    id="toggle-all"
+                    checked={selectedVideoIds.length > 0 && selectedVideoIds.length === filteredVideos.length}
+                    onCheckedChange={handleToggleAll}
+                />
+                <Label htmlFor="toggle-all" className="font-semibold">
+                    Select All ({selectedVideoIds.length} / {filteredVideos.length})
+                </Label>
+            </div>
+            <div className="flex items-center space-x-4 mt-4 sm:mt-0">
+                <Label className="font-semibold">Duration:</Label>
+                 <RadioGroup defaultValue="all" onValueChange={(value: DurationFilter) => setDurationFilter(value)} className="flex items-center space-x-4">
+                    <div className="flex items-center space-x-2">
+                        <RadioGroupItem value="all" id="d-all" />
+                        <Label htmlFor="d-all">All</Label>
+                    </div>
+                    <div className="flex items-center space-x-2">
+                        <RadioGroupItem value="under60" id="d-under60" />
+                        <Label htmlFor="d-under60">Under 60 min</Label>
+                    </div>
+                    <div className="flex items-center space-x-2">
+                        <RadioGroupItem value="over60" id="d-over60" />
+                        <Label htmlFor="d-over60">Over 60 min</Label>
+                    </div>
+                </RadioGroup>
+            </div>
         </div>
         <ScrollArea className="h-96">
           <div className="p-4 space-y-4">
-            {videos.map(video => (
+            {filteredVideos.map(video => (
               <div key={video.id} className="flex items-start space-x-4">
                 <Checkbox
                   id={`video-${video.id}`}

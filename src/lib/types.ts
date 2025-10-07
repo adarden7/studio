@@ -23,6 +23,7 @@ export type SelectableVideo = {
   title: string;
   uploadDate: string;
   channel: Channel;
+  duration?: string; // ISO 8601 format
 };
 
 export type ServiceSegment = {
