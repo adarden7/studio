@@ -7,7 +7,7 @@ import { Dashboard } from '@/components/dashboard/dashboard';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Sidebar, SidebarContent, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarGroup, SidebarGroupLabel, SidebarSeparator } from '@/components/ui/sidebar';
-import { AreaChart, ListVideo, Music4, Telescope, Filter, X, Music, Layers, ClipboardCheck, TrendingUp } from 'lucide-react';
+import { AreaChart, ListVideo, Music4, Telescope, Filter, X, Music, Layers, ClipboardCheck, TrendingUp, Settings } from 'lucide-react';
 import { useSidebar } from '@/components/ui/sidebar';
 import { DateRange } from 'react-day-picker';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -16,6 +16,7 @@ import { Calendar } from '@/components/ui/calendar';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { MOCK_ANALYSIS_DATA } from '@/lib/mock-data';
+import { SettingsPage } from '@/components/settings/settings-page';
 
 const LoadingSkeleton = () => (
   <div className="space-y-8">
@@ -44,7 +45,7 @@ const LoadingSkeleton = () => (
   </div>
 );
 
-type AnalysisView = 'all' | 'composition' | 'deep-dive' | 'engagement' | 'song-trends' | 'structure' | 'scorecard' | 'trends';
+type AnalysisView = 'all' | 'composition' | 'deep-dive' | 'engagement' | 'song-trends' | 'structure' | 'scorecard' | 'trends' | 'settings';
 
 export default function Home() {
   const [analysisData, setAnalysisData] = useState<AnalyzedVideo[] | null>(null);
@@ -223,22 +224,34 @@ export default function Home() {
                         </Button>
                     </div>
                 </SidebarGroup>
+                <SidebarSeparator />
+                <SidebarMenu>
+                    <SidebarGroup>
+                        <SidebarGroupLabel>Configuration</SidebarGroupLabel>
+                        <SidebarMenuItem>
+                            <SidebarMenuButton isActive={activeView === 'settings'} onClick={() => setActiveView('settings')} tooltip={collapsible ? 'Settings' : undefined}><Settings />Settings</SidebarMenuButton>
+                        </SidebarMenuItem>
+                    </SidebarGroup>
+                </SidebarMenu>
             </SidebarContent>
         </Sidebar>
     );
   };
 
   const showDashboard = !isLoading && filteredData;
+  const showSettings = activeView === 'settings';
 
   return (
     <div className="flex min-h-screen flex-col bg-background font-body">
       <div className="flex flex-1">
-        {showDashboard && <Nav />}
+        <Nav />
         <div className="flex-1">
           <main className="flex-grow p-4 md:p-8">
             <div className="mx-auto w-full max-w-7xl">
               {isLoading ? (
                 <LoadingSkeleton />
+              ) : showSettings ? (
+                <SettingsPage />
               ) : showDashboard ? (
                 <Dashboard 
                     data={filteredData}
@@ -254,5 +267,3 @@ export default function Home() {
     </div>
   );
 }
-
-    
