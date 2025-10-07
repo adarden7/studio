@@ -13,6 +13,7 @@ import { MultiSelect, type MultiSelectOption } from '../ui/multi-select';
 import { Trash2, PlusCircle, Building, Users, Shield } from 'lucide-react';
 import { format } from 'date-fns';
 import type { User } from '@/lib/types';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
 type ChurchInfo = {
   name: string;
@@ -137,8 +138,8 @@ const ChurchInfoForm = () => {
 
 const UserManagement = () => {
     const [users, setUsers] = useLocalStorage<User[]>('fmw-users', []);
-    const [roles] = useLocalStorage<Role[]>('fmw-roles', INITIAL_ROLES);
-    const [teams] = useLocalStorage<Team[]>('fmw-teams', INITIAL_TEAMS);
+    const [roles, setRoles] = useLocalStorage<Role[]>('fmw-roles', INITIAL_ROLES);
+    const [teams, setTeams] = useLocalStorage<Team[]>('fmw-teams', INITIAL_TEAMS);
 
     const [newUserName, setNewUserName] = useState('');
     const { toast } = useToast();
@@ -194,51 +195,58 @@ const UserManagement = () => {
                 <div className="space-y-4">
                   <h3 className="text-lg font-medium">User List</h3>
                   {users.length > 0 ? (
-                    <div className="space-y-4">
-                      {users.map(user => (
-                          <div key={user.id} className="grid grid-cols-[1fr_auto] items-start gap-4 rounded-lg border p-4">
-                            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-[1fr_1.5fr_1.5fr] gap-4 items-start">
-                                <div>
-                                    <Label className="text-xs text-muted-foreground">User Name</Label>
-                                    <p className="font-semibold">{user.name}</p>
-                                    {user.createdAt && (
-                                        <p className="text-xs text-muted-foreground">
-                                            Added: {format(new Date(user.createdAt), "MMM d, yyyy")}
-                                        </p>
-                                    )}
-                                </div>
-                                <div className="space-y-2">
-                                    <Label htmlFor={`teams-${user.id}`} className="text-xs text-muted-foreground">Teams</Label>
-                                    <MultiSelect 
-                                        id={`teams-${user.id}`}
-                                        options={teamOptions}
-                                        selected={user.teams}
-                                        onChange={selected => handleUserUpdate(user.id, 'teams', selected)}
-                                        placeholder="Select teams..."
-                                    />
-                                </div>
-                                <div className="space-y-2">
-                                    <Label htmlFor={`roles-${user.id}`} className="text-xs text-muted-foreground">Roles</Label>
-                                    <MultiSelect
-                                        id={`roles-${user.id}`}
-                                        options={roleOptions}
-                                        selected={user.roles}
-                                        onChange={selected => handleUserUpdate(user.id, 'roles', selected)}
-                                        placeholder="Select roles..."
-                                    />
-                                </div>
-                            </div>
-                              <div className="flex items-center h-full">
-                                  <Button variant="ghost" size="icon" onClick={() => handleDeleteUser(user.id)}>
-                                      <Trash2 className="h-4 w-4 text-destructive" />
-                                      <span className="sr-only">Delete user</span>
-                                  </Button>
-                              </div>
-                          </div>
-                      ))}
+                    <div className="rounded-md border">
+                      <Table>
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead>User</TableHead>
+                            <TableHead>Teams</TableHead>
+                            <TableHead>Roles</TableHead>
+                            <TableHead className="text-right">Actions</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {users.map(user => (
+                            <TableRow key={user.id}>
+                              <TableCell className="font-medium">
+                                <div>{user.name}</div>
+                                {user.createdAt && (
+                                  <div className="text-xs text-muted-foreground">
+                                    Added: {format(new Date(user.createdAt), "MMM d, yyyy")}
+                                  </div>
+                                )}
+                              </TableCell>
+                              <TableCell className="min-w-[200px]">
+                                <MultiSelect 
+                                  id={`teams-${user.id}`}
+                                  options={teamOptions}
+                                  selected={user.teams}
+                                  onChange={selected => handleUserUpdate(user.id, 'teams', selected)}
+                                  placeholder="Select teams..."
+                                />
+                              </TableCell>
+                              <TableCell className="min-w-[200px]">
+                                <MultiSelect
+                                  id={`roles-${user.id}`}
+                                  options={roleOptions}
+                                  selected={user.roles}
+                                  onChange={selected => handleUserUpdate(user.id, 'roles', selected)}
+                                  placeholder="Select roles..."
+                                />
+                              </TableCell>
+                              <TableCell className="text-right">
+                                <Button variant="ghost" size="icon" onClick={() => handleDeleteUser(user.id)}>
+                                  <Trash2 className="h-4 w-4 text-destructive" />
+                                  <span className="sr-only">Delete user</span>
+                                </Button>
+                              </TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
                     </div>
                   ) : (
-                      <p className="text-center text-sm text-muted-foreground">No users added yet. Add a user above to get started.</p>
+                      <p className="text-center text-sm text-muted-foreground py-8">No users added yet. Add a user above to get started.</p>
                   )}
                 </div>
             </CardContent>
@@ -404,3 +412,5 @@ export function SettingsPage() {
         </div>
     );
 }
+
+    
