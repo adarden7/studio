@@ -1,48 +1,70 @@
 /**
- * @file Overview
- * This ruleset enforces a user-ownership model for user profiles,
- * allows public read access to channel and video data, and restricts
- * write access to channels and raw videos.
+ * @fileoverview Firestore Security Rules for Worship Content Analyst.
+ *
+ * Core Philosophy:
+ * This ruleset enforces a strict user-ownership model for user profiles
+ * and allows public read access to channel and video data. Writes to user
+ * profiles are limited to the owning user. AI analysis results for videos are
+ * publicly accessible.
  *
  * Data Structure:
- * - /users/{userId}: User profile information, owned by the user.
- * - /channels/{channelId}: Public channel data.
- * - /raw_videos/{videoId}: Public raw video data.
- * - /analyzed_videos/{videoId}: Public AI analysis results.
+ * - /users/{userId}: Stores individual user profiles, accessible only by the
+ *   authenticated user.
+ * - /channels/{channelId}: Stores public channel data, readable by anyone.
+ * - /raw_videos/{videoId}: Stores public video data, readable by anyone.
+ * - /analyzed_videos/{videoId}: Stores public AI analysis results, readable by anyone.
  *
  * Key Security Decisions:
- * - Users can only read and write their own profile data.
- * - Channel and video data is publicly readable but write access is restricted.
+ * - User profiles are private and only accessible to the authenticated user.
+ * - Public data (channels, raw videos, analyzed videos) is readable by everyone.
+ * - No user listing is allowed.
+ * - Data shape validation is relaxed to allow for rapid prototyping. Only
+ *   authorization-critical fields are validated.
+ *
+ * Denormalization for Authorization:
+ * - User profiles use the document ID as the user ID for simplified
+ *   authorization checks (isOwner(userId)).
  */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
     /**
-     * @description Controls access to user profile documents.
+     * @description Manages user profile access, ensuring only the authenticated user can read or write their own profile.
      * @path /users/{userId}
-     * @allow (create) - User with UID 'user123' can create their own profile if the document ID matches their UID.
-     * @allow (get, list, update, delete) - User with UID 'user123' can read, update, and delete their own profile.
-     * @deny (create, update, delete) - User with UID 'otherUser' cannot create, update, or delete 'user123' profile.
-     * @principle Enforces document ownership for user profiles.
+     * @allow (create) - User A creates their own profile with ID matching their auth UID.
+     * @allow (get, update, delete) - User A reads/writes their own profile.
+     * @deny (create) - User A tries to create a profile with an ID that doesn't match their auth UID.
+     * @deny (get, update, delete) - User B attempts to read/write User A's profile.
+     * @principle Enforces document ownership for writes.
      */
     match /users/{userId} {
-      function isOwner(userId) {
-        return request.auth != null && request.auth.uid == userId;
+      function isSignedIn() {
+        return request.auth != null;
       }
+
+      function isOwner(userId) {
+        return request.auth.uid == userId;
+      }
+
+      function isExistingOwner(userId) {
+        return isOwner(userId) && exists(resource);
+      }
+
       allow get: if isOwner(userId);
-      allow list: if false;
-      allow create: if isOwner(userId) && request.resource.data.id == userId;
-      allow update: if isOwner(userId) && resource.data.id == userId;
-      allow delete: if isOwner(userId) && resource.data.id == userId;
+      allow list: if false; // No user listing allowed
+
+      allow create: if isSignedIn() && isOwner(userId);
+      allow update: if isExistingOwner(userId);
+      allow delete: if isExistingOwner(userId);
     }
 
     /**
-     * @description Controls access to channel documents.
+     * @description Defines access rules for channels. All channels are publicly readable, writes are disallowed.
      * @path /channels/{channelId}
-     * @allow (get, list) - Any user can read channel data.
-     * @deny (create, update, delete) - No user can create, update, or delete channel data through the client.
-     * @principle Allows public read access but restricts write access to channel data.
+     * @allow (get, list) - Any user can read channel information.
+     * @deny (create, update, delete) - No user can create, update, or delete channel information.
+     * @principle Channels are public read-only.
      */
     match /channels/{channelId} {
       allow get, list: if true;
@@ -50,23 +72,23 @@ service cloud.firestore {
     }
 
     /**
-     * @description Controls access to raw video documents.
+     * @description Defines access rules for raw videos. All videos are publicly readable, writes are disallowed.
      * @path /raw_videos/{videoId}
-     * @allow (get, list) - Any user can read raw video data.
-     * @deny (create, update, delete) - No user can create, update, or delete raw video data.
-     * @principle Allows public read access but restricts write access to raw video data.
+     * @allow (get, list) - Any user can read video information.
+     * @deny (create, update, delete) - No user can create, update, or delete video information.
+     * @principle Raw videos are public read-only.
      */
     match /raw_videos/{videoId} {
       allow get, list: if true;
       allow create, update, delete: if false;
     }
 
-        /**
-     * @description Controls access to analyzed video documents.
+    /**
+     * @description Defines access rules for analyzed videos. All analyzed videos are publicly readable, writes are disallowed.
      * @path /analyzed_videos/{videoId}
-     * @allow (get, list) - Any user can read analyzed video data.
-     * @deny (create, update, delete) - No user can create, update, or delete analyzed video data.
-     * @principle Allows public read access but restricts write access to analyzed video data.
+     * @allow (get, list) - Any user can read analysis information.
+     * @deny (create, update, delete) - No user can create, update, or delete analysis information.
+     * @principle Analyzed videos are public read-only.
      */
     match /analyzed_videos/{videoId} {
       allow get, list: if true;

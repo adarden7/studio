@@ -15,7 +15,8 @@ import { useLocalStorage } from '@/hooks/use-local-storage';
 import { getAnalysisData, getSelectableVideos } from './actions/dashboard.actions';
 import { SettingsPage } from '@/components/settings/settings-page';
 import { INITIAL_API_SETTINGS } from '@/lib/initial-data';
-import { useFirestore } from '@/firebase';
+import { useAuth, useFirestore, useUser } from '@/firebase';
+import { initiateAnonymousSignIn } from '@/firebase/non-blocking-login';
 import { setRawVideo, setAnalyzedVideo, setChannel } from '@/firebase/non-blocking-updates';
 
 
@@ -96,11 +97,21 @@ export default function Home() {
   const [apiSettings] = useLocalStorage<ApiSettings>('fmw-api-settings', INITIAL_API_SETTINGS);
   const abortControllerRef = useRef<AbortController | null>(null);
   const [hydrated, setHydrated] = useState(false);
+  
+  const auth = useAuth();
   const firestore = useFirestore();
+  const { user, isUserLoading } = useUser();
 
   useEffect(() => {
     setHydrated(true);
   }, []);
+
+  // Effect to handle anonymous sign-in
+  useEffect(() => {
+    if (auth && !user && !isUserLoading) {
+      initiateAnonymousSignIn(auth);
+    }
+  }, [auth, user, isUserLoading]);
 
   // Effect to persist data to Firestore after analysis is complete
   useEffect(() => {
@@ -108,28 +119,29 @@ export default function Home() {
       const persistedChannels = new Set<string>();
 
       for (const video of analysisData) {
-        // Persist channel data only once
-        if (!persistedChannels.has(video.channel.id)) {
+        // Persist channel data only once per analysis run
+        if (video.channel && !persistedChannels.has(video.channel.id)) {
+          // Destructure to avoid saving derived/unwanted fields to the 'channels' collection
           const { websiteUrl, ...channelData } = video.channel;
           setChannel(firestore, channelData.id, channelData);
-          persistedChannels.add(video.channel.id);
+          persistedChannels.add(channelData.id);
         }
 
         // Persist raw video data
-        const { channel, daysSinceUpload, weekKey, ...rawVideo } = video;
-        setRawVideo(firestore, video.id, {
-            id: rawVideo.id,
-            title: rawVideo.title,
-            description: rawVideo.description,
-            viewCount: rawVideo.viewCount,
-            commentCount: rawVideo.commentCount,
-            uploadDate: rawVideo.uploadDate,
-            duration: rawVideo.duration,
-            channelId: rawVideo.channelId,
-        });
+        const rawVideoData: any = {
+            id: video.id,
+            title: video.title,
+            description: video.description,
+            viewCount: video.viewCount,
+            commentCount: video.commentCount,
+            uploadDate: video.uploadDate,
+            duration: video.duration,
+            channelId: video.channelId,
+        };
+        setRawVideo(firestore, video.id, rawVideoData);
 
         // Persist analyzed data
-        setAnalyzedVideo(firestore, video.id, {
+        const analyzedData: any = {
           videoId: video.id,
           thematicConsistency: video.thematicConsistency,
           estimatedNumberOfSongs: video.estimatedNumberOfSongs,
@@ -139,7 +151,8 @@ export default function Home() {
           coherenceScore: video.coherenceScore,
           alignmentRating: video.alignmentRating,
           supportingEvidence: video.supportingEvidence,
-        });
+        };
+        setAnalyzedVideo(firestore, video.id, analyzedData);
       }
     }
   }, [appState, analysisData, firestore]);
@@ -332,7 +345,7 @@ export default function Home() {
   };
 
   const renderContent = () => {
-    if (!hydrated) {
+    if (!hydrated || isUserLoading) {
       return <LoadingSkeleton />;
     }
 
