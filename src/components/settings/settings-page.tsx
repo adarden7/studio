@@ -12,12 +12,13 @@ import { SidebarTrigger } from '../ui/sidebar';
 import { MultiSelect, type MultiSelectOption } from '../ui/multi-select';
 import { Trash2, PlusCircle, Building, Users, Shield, Music, KeyRound, Youtube, Loader2, CheckCircle2, XCircle } from 'lucide-react';
 import { format } from 'date-fns';
-import type { User, WorshipSetSettings, Role, Team, ApiSettings } from '@/lib/types';
+import type { User, WorshipSetSettings, Role, Team, ApiSettings, AnalyzedVideo } from '@/lib/types';
 import { INITIAL_ROLES, INITIAL_TEAMS, INITIAL_WORSHIP_SETTINGS, INITIAL_API_SETTINGS } from '@/lib/initial-data';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '../ui/badge';
 import { useDebounce } from '@/hooks/use-debounce';
 import { validateApiKey } from '@/app/actions/dashboard.actions';
+import Image from 'next/image';
 
 type ChurchInfo = {
   name: string;
@@ -45,6 +46,7 @@ const INITIAL_CHURCH_STATE: ChurchInfo = {
 
 const ApiSettingsForm = ({ onSettingsChanged }: { onSettingsChanged: () => void }) => {
     const [settings, setSettings] = useLocalStorage<ApiSettings>('fmw-api-settings', INITIAL_API_SETTINGS);
+    const [analysisData] = useLocalStorage<AnalyzedVideo[] | null>('fmw-analysis-cache', null);
     const [currentChannelId, setCurrentChannelId] = useState('');
     const [apiKeyValidation, setApiKeyValidation] = useState<{isValid: boolean | null, message?: string, checking: boolean}>({ isValid: null, checking: false });
     const { toast } = useToast();
@@ -130,6 +132,43 @@ const ApiSettingsForm = ({ onSettingsChanged }: { onSettingsChanged: () => void 
           </div>
            {settings.channelIds.length === 0 && <p className="text-sm text-muted-foreground text-center py-4">No channels added yet.</p>}
         </div>
+
+        <div className="space-y-4">
+            <Label>Currently Analyzed Services</Label>
+            {analysisData && analysisData.length > 0 ? (
+                <div className="rounded-md border max-h-96 overflow-y-auto">
+                    <Table>
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead>Service</TableHead>
+                                <TableHead>Channel</TableHead>
+                                <TableHead className="text-right">Date</TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            {analysisData.map(video => (
+                                <TableRow key={video.id}>
+                                    <TableCell className="font-medium truncate max-w-xs">{video.title}</TableCell>
+                                    <TableCell>
+                                        <div className="flex items-center gap-2">
+                                            <Image src={video.channel.avatarUrl} alt={video.channel.name} width={20} height={20} className="rounded-full" />
+                                            <span>{video.channel.name}</span>
+                                        </div>
+                                    </TableCell>
+                                    <TableCell className="text-right">{format(new Date(video.uploadDate), 'MMM d, yyyy')}</TableCell>
+                                </TableRow>
+                            ))}
+                        </TableBody>
+                    </Table>
+                </div>
+            ) : (
+                <div className="text-sm text-muted-foreground text-center py-4 border rounded-md">
+                    No services have been analyzed yet.
+                </div>
+            )}
+        </div>
+
+
         <div className="flex justify-end">
             <Button onClick={onSettingsChanged}>Save & Re-analyze</Button>
         </div>
@@ -567,3 +606,5 @@ export function SettingsPage({ onSettingsChanged }: { onSettingsChanged: () => v
         </div>
     );
 }
+
+    
