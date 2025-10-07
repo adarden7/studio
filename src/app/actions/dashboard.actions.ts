@@ -7,6 +7,9 @@ import { findChannelWebsite } from '@/ai/flows/find-channel-website';
 import { analyzeThematicCoherence } from '@/ai/flows/analyze-thematic-coherence';
 import { analyzeValueAlignment } from '@/ai/flows/analyze-value-alignment';
 import { getWeek, parseISO } from 'date-fns';
+import { initializeFirebase } from '@/firebase/index';
+import { doc, setDoc } from 'firebase/firestore';
+
 
 const YOUTUBE_API_URL = 'https://www.googleapis.com/youtube/v3';
 
@@ -67,21 +70,37 @@ async function getChannelDetails(channelId: string, apiKey: string): Promise<Cha
 
 async function getVideosDetails(videoIds: string[], apiKey: string): Promise<RawVideo[]> {
     if (videoIds.length === 0) return [];
-    const videoResponse = await fetch(`${YOUTUBE_API_URL}/videos?part=snippet,statistics,contentDetails&id=${videoIds.join(',')}&key=${apiKey}`);
-    const videoData = await videoResponse.json();
-    
-    if (!videoData.items) return [];
 
-    return videoData.items.map((item: any) => ({
-      id: item.id,
-      title: item.snippet.title,
-      description: item.snippet.description,
-      viewCount: parseInt(item.statistics?.viewCount, 10) || 0,
-      commentCount: parseInt(item.statistics?.commentCount, 10) || 0,
-      uploadDate: item.snippet.publishedAt,
-      duration: item.contentDetails?.duration,
-      channelId: item.snippet.channelId,
-    }));
+    let fetchedVideos: RawVideo[] = [];
+    const videoIdChunks = [];
+    for (let i = 0; i < videoIds.length; i += 50) {
+        videoIdChunks.push(videoIds.slice(i, i + 50));
+    }
+
+    for (const chunk of videoIdChunks) {
+        try {
+            const videoResponse = await fetch(`${YOUTUBE_API_URL}/videos?part=snippet,statistics,contentDetails&id=${chunk.join(',')}&key=${apiKey}`);
+            const videoData = await videoResponse.json();
+        
+            if (videoData.items) {
+                 const videos = videoData.items.map((item: any) => ({
+                    id: item.id,
+                    title: item.snippet.title,
+                    description: item.snippet.description,
+                    viewCount: parseInt(item.statistics?.viewCount, 10) || 0,
+                    commentCount: parseInt(item.statistics?.commentCount, 10) || 0,
+                    uploadDate: item.snippet.publishedAt,
+                    duration: item.contentDetails?.duration,
+                    channelId: item.snippet.channelId,
+                }));
+                fetchedVideos = fetchedVideos.concat(videos);
+            }
+        } catch (error) {
+            console.error(`Failed to fetch video details for chunk`, error);
+        }
+    }
+
+    return fetchedVideos;
 }
 
 export async function getSelectableVideos(channelIds: string[], apiKey: string): Promise<SelectableVideo[]> {
@@ -152,17 +171,25 @@ export async function getAnalysisData(videoIds: string[], apiKey: string): Promi
   if (!apiKey) {
     throw new Error('YouTube API key is not configured.');
   }
-
   if (!videoIds || videoIds.length === 0) {
     return [];
   }
   
   try {
+    const { firestore } = initializeFirebase();
+
     const allVideos = await getVideosDetails(videoIds, apiKey);
     
-    if (!allVideos || allVideos.length === 0) {
-      console.log('No video details could be fetched for the provided IDs.');
-      return [];
+    // Persist raw data to Firestore
+    for (const video of allVideos) {
+      try {
+        const videoRef = doc(firestore, 'raw_videos', video.id);
+        // Using setDoc with merge:true acts as an upsert.
+        await setDoc(videoRef, video, { merge: true });
+      } catch (dbError) {
+         console.error(`Failed to save raw video ${video.id} to Firestore:`, dbError);
+         // We can choose to continue without this video or handle it differently
+      }
     }
     
     const allChannelIds = [...new Set(allVideos.map(v => v.channelId))];
@@ -203,7 +230,7 @@ export async function getAnalysisData(videoIds: string[], apiKey: string): Promi
         const year = uploadDate.getFullYear();
         const weekKey = `${year}-W${weekNumber.toString().padStart(2, '0')}`;
         
-        return {
+        const analyzedData = {
           ...video,
           weekKey,
           thematicConsistency: contentAnalysis.sermonTheme,
@@ -216,6 +243,26 @@ export async function getAnalysisData(videoIds: string[], apiKey: string): Promi
           channel,
           daysSinceUpload,
         };
+
+        try {
+            const analysisRef = doc(firestore, 'analyzed_videos', video.id);
+            await setDoc(analysisRef, {
+              videoId: video.id,
+              thematicConsistency: contentAnalysis.sermonTheme,
+              estimatedNumberOfSongs: (contentAnalysis.keySongHymnList || []).length,
+              songStyleClassification: contentAnalysis.songStyleClassification,
+              keySongHymnList: contentAnalysis.keySongHymnList || [],
+              segments: segmentsWithDurations,
+              coherenceScore: coherenceAnalysis.coherenceScore,
+              alignmentRating: valueAlignment.alignmentRating,
+              supportingEvidence: valueAlignment.supportingEvidence,
+            }, { merge: true });
+        } catch (dbError) {
+            console.error(`Failed to save analyzed data for video ${video.id} to Firestore:`, dbError);
+        }
+
+        return analyzedData;
+
       } catch (aiError) {
         console.error(`AI analysis failed for video ${video.id}:`, aiError);
         // If AI fails, return null to skip this video from the final results.
