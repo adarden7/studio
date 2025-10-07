@@ -44,7 +44,7 @@ const INITIAL_CHURCH_STATE: ChurchInfo = {
   },
 };
 
-const ApiSettingsForm = ({ onSettingsChanged }: { onSettingsChanged: () => void }) => {
+const ApiSettingsForm = ({ onFetchVideos }: { onFetchVideos: () => void }) => {
     const [settings, setSettings] = useLocalStorage<ApiSettings>('fmw-api-settings', INITIAL_API_SETTINGS);
     const [analysisData] = useLocalStorage<AnalyzedVideo[] | null>('fmw-analysis-cache', null);
     const [currentChannelId, setCurrentChannelId] = useState('');
@@ -82,6 +82,26 @@ const ApiSettingsForm = ({ onSettingsChanged }: { onSettingsChanged: () => void 
     const handleDeleteChannel = (id: string) => {
         setSettings(prev => ({...prev, channelIds: prev.channelIds.filter(cid => cid !== id)}));
     };
+    
+    const handleFetchClick = () => {
+        if (!settings.youtubeApiKey || settings.channelIds.length === 0) {
+            toast({
+                variant: 'destructive',
+                title: 'Missing Information',
+                description: 'Please provide a valid YouTube API Key and at least one Channel ID.',
+            });
+            return;
+        }
+        if (apiKeyValidation.isValid === false) {
+             toast({
+                variant: 'destructive',
+                title: 'Invalid API Key',
+                description: apiKeyValidation.message || 'Please check your YouTube API key.',
+            });
+            return;
+        }
+        onFetchVideos();
+    }
 
     return (
     <Card>
@@ -170,7 +190,7 @@ const ApiSettingsForm = ({ onSettingsChanged }: { onSettingsChanged: () => void 
 
 
         <div className="flex justify-end">
-            <Button onClick={onSettingsChanged}>Save & Re-analyze</Button>
+            <Button onClick={handleFetchClick}>Fetch Videos</Button>
         </div>
       </CardContent>
     </Card>
@@ -537,7 +557,7 @@ const WorshipSetSettingsForm = () => {
 };
 
 
-export function SettingsPage({ onSettingsChanged }: { onSettingsChanged: () => void }) {
+export function SettingsPage({ onFetchVideos }: { onFetchVideos: () => void }) {
     type SettingsView = 'api' | 'church' | 'users' | 'roles-teams' | 'worship-sets';
     const [activeView, setActiveView] = useState<SettingsView>('api');
     const { toast } = useToast();
@@ -553,7 +573,7 @@ export function SettingsPage({ onSettingsChanged }: { onSettingsChanged: () => v
     const renderContent = () => {
         switch (activeView) {
             case 'api':
-                return <ApiSettingsForm onSettingsChanged={onSettingsChanged} />;
+                return <ApiSettingsForm onFetchVideos={onFetchVideos} />;
             case 'church':
                 return <ChurchInfoForm />;
             case 'users':

@@ -106,6 +106,7 @@ export default function Home() {
     abortControllerRef.current = controller;
 
     setAppState('loading');
+    setActiveView('all'); // Go back to main view when fetching
     setError(null);
     setSelectableVideos([]);
     
@@ -200,11 +201,14 @@ export default function Home() {
 
 
   useEffect(() => {
-    // When settings change, go back to the initial state to prompt a new video fetch.
-    setAppState('initial');
-    setAnalysisData(null);
-    setSelectableVideos([]);
-  }, [apiSettings, setAnalysisData]);
+    // When settings change, or on first load with settings, try to fetch videos.
+    if (hydrated && appState === 'initial') {
+        const { youtubeApiKey, channelIds } = apiSettings;
+        if (youtubeApiKey && channelIds.length > 0) {
+            handleFetchVideos(false);
+        }
+    }
+  }, [apiSettings, hydrated, appState, handleFetchVideos]);
 
   const handleCancel = () => {
     if (abortControllerRef.current) {
@@ -280,26 +284,12 @@ export default function Home() {
     }
 
     if (activeView === 'settings') {
-      return <SettingsPage onSettingsChanged={() => { setAppState('initial'); setActiveView('all'); }} />;
+      return <SettingsPage onFetchVideos={() => handleFetchVideos(true)} />;
     }
 
     switch (appState) {
         case 'initial':
-            const { youtubeApiKey, channelIds } = apiSettings;
-            if (!youtubeApiKey || channelIds.length === 0) {
-                 return <InitialState onGoToSettings={() => setActiveView('settings')} />;
-            }
-            return (
-                <Card className="w-full max-w-lg mx-auto">
-                    <CardHeader className="text-center">
-                        <CardTitle>Ready to Analyze</CardTitle>
-                        <CardDescription>Fetch videos from the last 30 days from your configured channels to begin.</CardDescription>
-                    </CardHeader>
-                    <CardContent className="flex justify-center">
-                        <Button onClick={() => handleFetchVideos(false)}>Fetch Videos</Button>
-                    </CardContent>
-                </Card>
-            );
+            return <InitialState onGoToSettings={() => setActiveView('settings')} />;
         case 'loading':
             return <LoadingState message={loadingMessage} onCancel={handleCancel} />;
         case 'selecting':
